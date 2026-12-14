@@ -14,7 +14,7 @@ import (
 )
 
 // coreModulePrefix is the module path of the Eshu core Go module. The published
-// SDK modules live under github.com/eshu-hq/eshu/sdk/go and are allowed; the
+// SDK modules live under github.com/eshu-hq/eshu-sdk and are allowed; the
 // core module lives under github.com/eshu-hq/eshu/go and is never allowed.
 const coreModulePrefix = "github.com/eshu-hq/eshu/go"
 
@@ -54,8 +54,8 @@ func TestGoModDoesNotRequireTheEshuCoreModule(t *testing.T) {
 func boundaryAllowedPrefixes(self string) []string {
 	return []string{
 		self,
-		"github.com/eshu-hq/eshu/sdk/go/collector",
-		"github.com/eshu-hq/eshu/sdk/go/factschema",
+		"github.com/eshu-hq/eshu-sdk/collector",
+		"github.com/eshu-hq/eshu-sdk/factschema",
 		"golang.org/x/net/html",
 		"gopkg.in/yaml.v3",
 	}

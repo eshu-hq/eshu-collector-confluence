@@ -218,25 +218,29 @@ func TestCredentialsNeverFormatTheirSecrets(t *testing.T) {
 	}
 }
 
-func TestParseConfigRefusesTheEmptySuccessorAttestation(t *testing.T) {
+func TestParseConfigAcceptsTheEmptySuccessorAttestation(t *testing.T) {
 	t.Parallel()
 
 	raw := validRaw()
 	raw["attestation"] = map[string]any{"allow_empty_successor": true}
-	_, err := ParseConfig(raw, envFrom(basicEnv))
-	if err == nil || ClassifyConfigError(err) != FailureUnsupportedOption {
-		t.Fatalf("ParseConfig() error = %v class %q, want unsupported_option", err, ClassifyConfigError(err))
+	cfg, err := ParseConfig(raw, envFrom(basicEnv))
+	if err != nil {
+		t.Fatalf("ParseConfig() error = %v, want the attestation accepted (the SDK carries TrustedDeletion)", err)
 	}
-	if !strings.Contains(err.Error(), "allow_empty_successor") {
-		t.Errorf("error %q does not name the option", err)
+	if !cfg.AllowEmptySuccessor {
+		t.Error("AllowEmptySuccessor = false, want true")
 	}
 	for _, value := range []any{false, nil} {
 		raw["attestation"] = map[string]any{"allow_empty_successor": value}
 		if value == nil {
 			raw["attestation"] = map[string]any{}
 		}
-		if _, err := ParseConfig(raw, envFrom(basicEnv)); err != nil {
+		cfg, err := ParseConfig(raw, envFrom(basicEnv))
+		if err != nil {
 			t.Errorf("allow_empty_successor %v: ParseConfig() error = %v, want it accepted", value, err)
+		}
+		if cfg.AllowEmptySuccessor {
+			t.Errorf("allow_empty_successor %v: AllowEmptySuccessor = true, want false", value)
 		}
 	}
 }

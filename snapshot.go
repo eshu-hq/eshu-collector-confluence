@@ -10,11 +10,18 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 )
 
 // snapshot is the bounded page set read for one claimed scope.
 type snapshot struct {
 	space Space
+	// spaceKeys holds every synced space's key (multi-space discovery), in
+	// selected-id order; empty in single-space and page-tree modes.
+	spaceKeys []string
+	// spaceKeyByPage maps a page id to its space's key for the
+	// documentation_document space_key field.
+	spaceKeyByPage map[string]string
 	// pages holds the latest current version of each readable page, sorted by
 	// page id so output order never depends on provider or worker timing.
 	pages []Page
@@ -24,53 +31,154 @@ type snapshot struct {
 	truncated bool
 }
 
+// spaceKeyFor returns the space key recorded for a page, falling back to the
+// snapshot space's key.
+func (s snapshot) spaceKeyFor(page Page) string {
+	if key := s.spaceKeyByPage[page.ID]; key != "" {
+		return key
+	}
+	return s.space.Key
+}
+
 // readSnapshot lists and fetches the bounded page set for the configured
-// target: one space or one root page tree.
+// target: discovered spaces, one space, or one root page tree.
 func readSnapshot(ctx context.Context, client Client, cfg Config) (snapshot, error) {
+	cfg = resolveUpdatedSince(cfg, time.Now().UTC())
+	if cfg.DiscoverSpaces {
+		return readDiscoveredSpaces(ctx, client, cfg)
+	}
 	if cfg.SpaceID != "" {
 		return readSpace(ctx, client, cfg)
 	}
 	return readPageTree(ctx, client, cfg)
 }
 
-func readSpace(ctx context.Context, client Client, cfg Config) (snapshot, error) {
-	space, err := client.GetSpace(ctx, cfg.SpaceID)
+// readDiscoveredSpaces syncs every space ListSpaces returns that the
+// allowlist/denylist selects, plus an explicitly configured SpaceID when it
+// was not discovered. Pages merge sorted by id; skipped and truncated
+// accumulate across spaces so the source fact reports the whole sweep.
+func readDiscoveredSpaces(ctx context.Context, client Client, cfg Config) (snapshot, error) {
+	spaces, truncated, err := client.ListSpaces(ctx, cfg.PageLimit, cfg.MaxTotalPages)
 	if err != nil {
-		return snapshot{}, fmt.Errorf("get confluence space: %w", err)
+		return snapshot{}, fmt.Errorf("list confluence spaces: %w", err)
 	}
-	space = Space{ID: cleanText(space.ID), Key: cleanText(space.Key), Name: cleanText(space.Name)}
-	listed, truncated, err := client.ListSpacePages(ctx, cfg.SpaceID, cfg.PageLimit, cfg.MaxTotalPages)
+	selected := selectSpaces(spaces, cfg.SpaceAllowlist, cfg.SpaceDenylist)
+	known := make(map[string]bool, len(selected))
+	for _, space := range selected {
+		known[space.ID] = true
+	}
+	out := snapshot{truncated: truncated, spaceKeyByPage: map[string]string{}}
+	mergeSpaceKeys := func(snap snapshot) {
+		for id, key := range snap.spaceKeyByPage {
+			out.spaceKeyByPage[id] = key
+		}
+	}
+	for index, space := range selected {
+		knownSpace := space
+		snap, err := readSpaceKnown(ctx, client, cfg, space.ID, &knownSpace)
+		if err != nil {
+			return snapshot{}, err
+		}
+		if index == 0 {
+			out.space = snap.space
+		}
+		out.spaceKeys = append(out.spaceKeys, firstNonEmpty(snap.space.Key, snap.space.ID))
+		out.pages = append(out.pages, snap.pages...)
+		out.skipped += snap.skipped
+		out.truncated = out.truncated || snap.truncated
+		mergeSpaceKeys(snap)
+	}
+	if cfg.SpaceID != "" && !known[cfg.SpaceID] {
+		snap, err := readSpace(ctx, client, cfg)
+		if err != nil {
+			return snapshot{}, err
+		}
+		if len(selected) == 0 {
+			out.space = snap.space
+		}
+		out.spaceKeys = append(out.spaceKeys, firstNonEmpty(snap.space.Key, snap.space.ID))
+		out.pages = append(out.pages, snap.pages...)
+		out.skipped += snap.skipped
+		out.truncated = out.truncated || snap.truncated
+		mergeSpaceKeys(snap)
+	}
+	pages, _ := latestCurrentPages(out.pages)
+	out.pages = pages
+	return out, nil
+}
+
+func readSpace(ctx context.Context, client Client, cfg Config) (snapshot, error) {
+	return readSpaceKnown(ctx, client, cfg, cfg.SpaceID, nil)
+}
+
+// readSpaceKnown reads one space. When known is non-nil (multi-space
+// discovery already listed the space) the GetSpace call is skipped. Listed
+// pages carry their storage body (ListSpacePages asks for body-format=storage
+// plus labels/version), so GetPage is issued only for a listed page that is
+// missing its body, version, or labels; see pageNeedsDetailFetch.
+func readSpaceKnown(ctx context.Context, client Client, cfg Config, spaceID string, known *Space) (snapshot, error) {
+	space := Space{ID: spaceID}
+	if known != nil {
+		space = *known
+	} else {
+		fetchedSpace, err := client.GetSpace(ctx, spaceID)
+		if err != nil {
+			return snapshot{}, fmt.Errorf("get confluence space: %w", err)
+		}
+		space = fetchedSpace
+	}
+	space = Space{
+		ID: cleanText(space.ID), Key: cleanText(space.Key),
+		Name: cleanText(space.Name), Status: cleanText(space.Status),
+	}
+	listed, truncated, err := client.ListSpacePages(ctx, spaceID, cfg.PageLimit, cfg.MaxTotalPages)
 	if err != nil {
 		return snapshot{}, fmt.Errorf("list confluence space pages: %w", err)
 	}
 	listedPages := make([]Page, 0, len(listed))
-	ids := make([]string, 0, len(listed))
+	skipped := 0
 	for _, page := range listed {
 		page = cleanPage(page)
 		if strings.TrimSpace(page.ID) == "" {
+			skipped++
+			continue
+		}
+		// An incremental window the listing itself can prove stale never
+		// costs a detail fetch; it is filtered, not counted as skipped.
+		if pageBeforeCutoff(page, cfg.UpdatedSince) {
 			continue
 		}
 		listedPages = append(listedPages, page)
-		ids = append(ids, page.ID)
 	}
-	fetched, skipped, err := fetchPages(ctx, client, ids, cfg.FetchConcurrency)
+	fetched, fetchSkipped, err := fetchListedPages(ctx, client, listedPages, cfg.FetchConcurrency)
 	if err != nil {
 		return snapshot{}, err
 	}
+	skipped += fetchSkipped
 	pages := make([]Page, 0, len(fetched))
 	for _, item := range fetched {
 		pages = append(pages, mergePageDetails(listedPages[item.index], item.page))
 	}
+	current, dropped := latestCurrentPages(pages)
+	skipped += dropped
+	key := firstNonEmpty(space.Key, cfg.SpaceKey)
+	byPage := make(map[string]string, len(current))
+	for _, page := range current {
+		if key != "" {
+			byPage[page.ID] = key
+		}
+	}
 	return snapshot{
-		space:     space,
-		pages:     latestCurrentPages(pages),
-		skipped:   skipped,
-		truncated: truncated,
+		space:          space,
+		pages:          filterUpdatedSince(applyAncestors(current), cfg.UpdatedSince),
+		spaceKeyByPage: byPage,
+		skipped:        skipped,
+		truncated:      truncated,
 	}, nil
 }
 
 func readPageTree(ctx context.Context, client Client, cfg Config) (snapshot, error) {
-	ids, truncated, err := client.ListPageTree(ctx, cfg.RootPageID, cfg.PageLimit, cfg.MaxTotalPages)
+	ids, listSkipped, truncated, err := client.ListPageTree(ctx, cfg.RootPageID, cfg.PageLimit, cfg.MaxTotalPages)
 	if err != nil {
 		return snapshot{}, fmt.Errorf("list confluence page tree: %w", err)
 	}
@@ -78,13 +186,16 @@ func readPageTree(ctx context.Context, client Client, cfg Config) (snapshot, err
 	if err != nil {
 		return snapshot{}, err
 	}
+	skipped += listSkipped
 	pages := make([]Page, 0, len(fetched))
 	for _, item := range fetched {
 		pages = append(pages, item.page)
 	}
+	current, dropped := latestCurrentPages(pages)
+	skipped += dropped
 	return snapshot{
 		space:     Space{ID: firstSpaceID(pages), Key: cfg.SpaceKey},
-		pages:     latestCurrentPages(pages),
+		pages:     filterUpdatedSince(applyAncestors(current), cfg.UpdatedSince),
 		skipped:   skipped,
 		truncated: truncated,
 	}, nil
@@ -104,6 +215,22 @@ type fetchedPage struct {
 // wins. Pages are dispatched in input order, so every index below a failing one
 // was already dispatched and the winner does not depend on worker timing.
 func fetchPages(ctx context.Context, client Client, ids []string, workers int) ([]fetchedPage, int, error) {
+	stubs := make([]Page, len(ids))
+	for index, id := range ids {
+		stubs[index] = Page{ID: id}
+	}
+	return fetchListedPages(ctx, client, stubs, workers)
+}
+
+// fetchListedPages is fetchPages over already-listed pages: a page that
+// pageNeedsDetailFetch accepts is reused as-is and costs no request, so a
+// listing that already returned the body never transfers it twice. Every
+// other page is fetched with GetPage and its outcome keeps the input index.
+func fetchListedPages(ctx context.Context, client Client, listed []Page, workers int) ([]fetchedPage, int, error) {
+	ids := make([]string, len(listed))
+	for index, page := range listed {
+		ids[index] = page.ID
+	}
 	if workers < 1 {
 		workers = 1
 	}
@@ -124,6 +251,11 @@ func fetchPages(ctx context.Context, client Client, ids []string, workers int) (
 		go func() {
 			defer wg.Done()
 			for index := range jobs {
+				if !pageNeedsDetailFetch(listed[index]) {
+					outcomes[index].started = true
+					outcomes[index].page = listed[index]
+					continue
+				}
 				page, err := client.GetPage(ctx, ids[index])
 				outcomes[index].started = true
 				switch {
@@ -206,6 +338,9 @@ func mergePageDetails(listed Page, detail Page) Page {
 	if len(detail.Labels.Results) == 0 {
 		detail.Labels = listed.Labels
 	}
+	if len(detail.Ancestors) == 0 {
+		detail.Ancestors = listed.Ancestors
+	}
 	if detail.Links.Base == "" {
 		detail.Links.Base = listed.Links.Base
 	}
@@ -216,15 +351,21 @@ func mergePageDetails(listed Page, detail Page) Page {
 }
 
 // latestCurrentPages keeps the highest-version current page for each id and
-// returns them sorted by id. Pages without an id cannot be identified and are
-// dropped.
-func latestCurrentPages(pages []Page) []Page {
+// returns them sorted by id. Pages without an id cannot be identified and
+// non-current pages (archived, draft, trashed) are dropped and counted in the
+// returned dropped tally, so the snapshot's skipped count stays accurate
+// instead of silently swallowing them. A superseded duplicate of a kept page
+// is not counted: the page itself is in the snapshot.
+func latestCurrentPages(pages []Page) ([]Page, int) {
 	latest := map[string]Page{}
+	dropped := 0
 	for _, page := range pages {
 		if strings.TrimSpace(page.ID) == "" {
+			dropped++
 			continue
 		}
 		if page.Status != "" && page.Status != "current" {
+			dropped++
 			continue
 		}
 		if existing, ok := latest[page.ID]; !ok || page.Version.Number > existing.Version.Number {
@@ -236,7 +377,7 @@ func latestCurrentPages(pages []Page) []Page {
 		out = append(out, page)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	return out
+	return out, dropped
 }
 
 func firstSpaceID(pages []Page) string {
@@ -264,10 +405,22 @@ func cleanPage(page Page) Page {
 	page.Body.Storage.Representation = cleanText(page.Body.Storage.Representation)
 	page.Links.Base = cleanText(page.Links.Base)
 	page.Links.WebUI = cleanText(page.Links.WebUI)
-	labels := make([]Label, 0, len(page.Labels.Results))
-	for _, label := range page.Labels.Results {
-		labels = append(labels, Label{Name: cleanText(label.Name)})
+	// A nil labels result stays nil: it means the field was absent (for
+	// example in a listing), which pageNeedsDetailFetch must distinguish from
+	// a present-but-empty result.
+	if page.Labels.Results != nil {
+		labels := make([]Label, 0, len(page.Labels.Results))
+		for _, label := range page.Labels.Results {
+			labels = append(labels, Label{Name: cleanText(label.Name)})
+		}
+		page.Labels = labelResults{Results: labels}
 	}
-	page.Labels = labelResults{Results: labels}
+	ancestors := make([]PageAncestor, 0, len(page.Ancestors))
+	for _, ancestor := range page.Ancestors {
+		if id := cleanText(ancestor.ID); id != "" {
+			ancestors = append(ancestors, PageAncestor{ID: id})
+		}
+	}
+	page.Ancestors = ancestors
 	return page
 }

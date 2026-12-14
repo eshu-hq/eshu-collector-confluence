@@ -6,10 +6,11 @@ package confluence
 import (
 	"bytes"
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
-	sdk "github.com/eshu-hq/eshu/sdk/go/collector"
+	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
 func TestCollectDuplicateDeliveryIsByteIdentical(t *testing.T) {
@@ -96,11 +97,11 @@ func TestFreshnessHintTracksContentNotTime(t *testing.T) {
 	}
 }
 
-// TestEmptySuccessorAttestationFailsClosed proves the one in-tree option the
-// published SDK cannot carry is refused, not ignored: attestation.allow_empty_successor
-// true is a terminal unsupported_option before any provider request, while
-// absent and false behave the same as each other.
-func TestEmptySuccessorAttestationFailsClosed(t *testing.T) {
+// TestEmptySuccessorAttestationStampsTrustedDeletion proves the attestation
+// the SDK now carries is honored: attestation.allow_empty_successor true
+// stamps generation.trusted_deletion on the result (and the empty snapshot
+// still collects normally), while absent and false behave the same.
+func TestEmptySuccessorAttestationStampsTrustedDeletion(t *testing.T) {
 	t.Parallel()
 
 	site := newFakeSite(t)
@@ -111,22 +112,19 @@ func TestEmptySuccessorAttestationFailsClosed(t *testing.T) {
 		t.Fatalf("Handle() error = %v, want a result the host records", err)
 	}
 	result := handled.Result
-	if result.State != sdk.ResultTerminal || failureClassOf(t, result) != FailureUnsupportedOption {
-		t.Fatalf("state %q class %q, want terminal unsupported_option", result.State, failureClassOf(t, result))
+	if result.State != sdk.ResultComplete {
+		t.Fatalf("state %q class %q, want complete", result.State, failureClassOf(t, result))
 	}
-	if len(result.Facts) != 0 || len(site.recorded()) != 0 {
-		t.Errorf("facts = %d, provider requests = %d, want none before the refusal", len(result.Facts), len(site.recorded()))
+	if !result.Generation.TrustedDeletion {
+		t.Error("Generation.TrustedDeletion = false, want the attestation stamped")
 	}
-	if result.Claim != request.Claim || result.Generation.ID != request.Claim.GenerationID {
-		t.Error("the refusal must echo the host claim and generation")
+	if !reflect.DeepEqual(result.Claim, request.Claim) || result.Generation.ID != request.Claim.GenerationID {
+		t.Error("the result must echo the host claim and generation")
 	}
 	assertHostAccepts(t, result)
-	if !strings.Contains(handled.Detail, "attestation.allow_empty_successor") || !strings.Contains(handled.Detail, "SDK") {
-		t.Errorf("detail = %q, want it to name the option and the SDK limitation", handled.Detail)
-	}
 	raw, _ := json.Marshal(result)
-	if strings.Contains(string(raw), "trusted_deletion") {
-		t.Errorf("result carries an unpublished wire field: %s", raw)
+	if !strings.Contains(string(raw), `"trusted_deletion":true`) {
+		t.Errorf("result does not carry trusted_deletion: %s", raw)
 	}
 }
 

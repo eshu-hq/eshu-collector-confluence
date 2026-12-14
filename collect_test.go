@@ -5,12 +5,13 @@ package confluence
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 
-	sdk "github.com/eshu-hq/eshu/sdk/go/collector"
-	"github.com/eshu-hq/eshu/sdk/go/collector/conformance"
-	"github.com/eshu-hq/eshu/sdk/go/factschema/fixturepack"
+	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	"github.com/eshu-hq/eshu-sdk/collector/conformance"
+	"github.com/eshu-hq/eshu-sdk/factschema/fixturepack"
 )
 
 // assertHostAccepts runs the checks the host runs on every result: the SDK
@@ -61,7 +62,7 @@ func TestCollectCompleteSpaceSnapshot(t *testing.T) {
 			t.Errorf("%s facts = %d, want %d (all counts %v)", kind, counts[kind], n, counts)
 		}
 	}
-	if outcome.Claim != claim {
+	if !reflect.DeepEqual(outcome.Claim, claim) {
 		t.Errorf("Claim = %#v, want the host claim echoed unchanged", outcome.Claim)
 	}
 	if outcome.Generation.ID != claim.GenerationID {
@@ -191,7 +192,12 @@ func TestCollectSkipsUnreadablePageAsPartial(t *testing.T) {
 
 	site := twoPageSite(t)
 	site.denied["1002"] = 403
-	outcome := collectOnce(t, site, testConfig(site), testClaim())
+	cfg := testConfig(site)
+	// Page-tree mode lists ids only, so the unreadable page is still fetched
+	// and its denial counted. (Space mode reuses the listed body and never
+	// re-reads the page; see the single-fetch proof in feature27_test.go.)
+	cfg.SpaceID, cfg.RootPageID = "", "1001"
+	outcome := collectOnce(t, site, cfg, testClaim())
 
 	if outcome.State != sdk.ResultPartial {
 		t.Fatalf("State = %q, want partial", outcome.State)

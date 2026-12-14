@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	sdk "github.com/eshu-hq/eshu/sdk/go/collector"
+	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
 // The parity test replays the recorded Confluence HTTP fixtures in
@@ -164,18 +164,19 @@ func scenarioNames(t *testing.T) []string {
 
 func (s recordedScenario) config(concurrency int) Config {
 	return Config{
-		BaseURL:          s.Config.BaseURL,
-		SpaceID:          s.Config.SpaceID,
-		RootPageID:       s.Config.RootPageID,
-		SpaceKey:         s.Config.SpaceKey,
-		PageLimit:        s.Config.PageLimit,
-		MaxTotalPages:    s.Config.MaxTotalPages,
-		Credentials:      Credentials{Email: "bot@example.invalid", APIToken: canaryToken},
-		ClaimTimeout:     time.Minute,
-		FetchConcurrency: concurrency,
-		MaxPageBytes:     defaultMaxPageBytes,
-		MaxResultBytes:   defaultMaxResultBytes,
-		MaxResponseBytes: defaultMaxResponseBytes,
+		BaseURL:             s.Config.BaseURL,
+		SpaceID:             s.Config.SpaceID,
+		RootPageID:          s.Config.RootPageID,
+		SpaceKey:            s.Config.SpaceKey,
+		PageLimit:           s.Config.PageLimit,
+		MaxTotalPages:       s.Config.MaxTotalPages,
+		Credentials:         Credentials{Email: "bot@example.invalid", APIToken: canaryToken},
+		ClaimTimeout:        time.Minute,
+		FetchConcurrency:    concurrency,
+		AllowEmptySuccessor: s.Config.AllowEmptySuccessor,
+		MaxPageBytes:        defaultMaxPageBytes,
+		MaxResultBytes:      defaultMaxResultBytes,
+		MaxResponseBytes:    defaultMaxResponseBytes,
 	}
 }
 
@@ -203,10 +204,6 @@ func TestParityWithTheInTreeCollector(t *testing.T) {
 				t.Parallel()
 				scenario, transport := loadScenario(t, name)
 				want := loadGolden(t, name)
-				if scenario.Config.AllowEmptySuccessor {
-					assertAttestationRefused(t, scenario, want)
-					return
-				}
 				claim := testClaim()
 				if want.Scope.ID != "" {
 					claim.Scope.ID = want.Scope.ID
@@ -266,6 +263,9 @@ func assertCollectedParity(t *testing.T, got sdk.Result, want golden, claim sdk.
 	}
 	if got.Generation.ID != claim.GenerationID {
 		t.Errorf("generation id = %q, want the host claim generation (the in-tree id is content-addressed; see testdata/README.md)", got.Generation.ID)
+	}
+	if got.Generation.TrustedDeletion != want.Generation.TrustedDeletion {
+		t.Errorf("generation trusted_deletion = %v, want %v", got.Generation.TrustedDeletion, want.Generation.TrustedDeletion)
 	}
 	if want.Generation.TriggerKind != "snapshot" {
 		t.Errorf("golden trigger kind = %q, want snapshot", want.Generation.TriggerKind)
@@ -385,33 +385,4 @@ func mustJSON(value any) string {
 		return err.Error()
 	}
 	return string(raw)
-}
-
-// assertAttestationRefused covers the one scenario whose in-tree run attested
-// an empty successor. The published SDK cannot carry that attestation, so this
-// collector refuses the option instead of emitting the facts without it. The
-// scenario's facts equal space-empty's, which the parity run already proves.
-func assertAttestationRefused(t *testing.T, scenario recordedScenario, want golden) {
-	t.Helper()
-	if !want.Generation.TrustedDeletion {
-		t.Fatal("the golden for an attested scenario must record trusted_deletion")
-	}
-	handled, err := Handle(t.Context(), Request{
-		ProtocolVersion: sdk.ProtocolVersionV1Alpha1,
-		Claim:           testClaim(),
-		Contract:        Contract(),
-		Config: map[string]any{
-			"source": map[string]any{
-				"base_url": scenario.Config.BaseURL,
-				"space_id": scenario.Config.SpaceID,
-			},
-			"attestation": map[string]any{"allow_empty_successor": true},
-		},
-	}, HandleOptions{Getenv: envFrom(basicEnv), Clock: fixedClock()})
-	if err != nil {
-		t.Fatalf("Handle() error = %v", err)
-	}
-	if handled.Result.State != sdk.ResultTerminal || failureClassOf(t, handled.Result) != FailureUnsupportedOption {
-		t.Errorf("state %q class %q, want terminal unsupported_option", handled.Result.State, failureClassOf(t, handled.Result))
-	}
 }

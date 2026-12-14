@@ -52,7 +52,6 @@ add its row here in the same change.
 | `terminal` | A non-transient connection failure, such as TLS or DNS not found | `connection-failed` |
 | `terminal` | A pagination link points outside the base URL | `untrusted-next-link` |
 | `terminal` | The claim itself can't be served | `invalid-claim` |
-| `terminal` | `attestation.allow_empty_successor: true`, which the pinned SDK can't carry yet | `unsupported_option` |
 | `terminal` | Something failed inside the collector itself: a fact-build failure, a request that couldn't be built, or any error that isn't a provider error (`collect.go` maps those here) | `internal-error` |
 
 Two of those rows are easy to miss, so they're worth spelling out.

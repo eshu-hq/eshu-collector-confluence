@@ -13,8 +13,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	sdk "github.com/eshu-hq/eshu/sdk/go/collector"
-	"github.com/eshu-hq/eshu/sdk/go/collector/conformance"
+	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	"github.com/eshu-hq/eshu-sdk/collector/conformance"
 )
 
 var digestPattern = regexp.MustCompile(`@sha256:[a-f0-9]{64}$`)

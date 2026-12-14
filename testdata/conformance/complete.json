@@ -21,7 +21,7 @@
   "generation": {
     "id": "component-generation:abc",
     "observed_at": "2026-10-01T12:00:00Z",
-    "freshness_hint": "sha256:922192f3f532adb9d3c93a04f565f3f99815258c1ee41e1513c49624922d8f9d"
+    "freshness_hint": "sha256:fa38897086c02643443098bff797a61866c5286c45adbee6c32b06df83fe2784"
   },
   "facts": [
     {
@@ -86,6 +86,7 @@
         },
         "canonical_uri": "https://confluence.example.invalid/wiki/spaces/ENG/pages/1001",
         "content_hash": "sha256:32d750d8dbc42bf2327aee7cb1f6124473c9bfc5d0ab604bb2147d6659502be1",
+        "document_class": "runbook",
         "document_id": "doc:confluence:1001",
         "document_type": "page",
         "document_updated_at": "2026-09-10T08:00:00.000Z",
@@ -109,63 +110,67 @@
           "space_id": "12345",
           "status": "current"
         },
-        "title": "Platform Runbook"
+        "space_key": "ENG",
+        "title": "Platform Runbook",
+        "version_author_id": "u-101"
       }
     },
     {
       "kind": "documentation_section",
       "schema_version": "1.1.0",
-      "stable_key": "14b16c9352662170fdb4dc4c76dc13574ff6b9f5f57db3a5f3235a494248a5ac",
+      "stable_key": "114b55583788a3b8a5b1da0cabc36dbf2e3a1f840576d2b86fff249ada4aabed",
       "source_confidence": "observed",
       "observed_at": "2026-10-01T12:00:00Z",
       "source_ref": {
         "source_system": "confluence",
         "scope_id": "doc-source:confluence:confluence.example.invalid:12345",
         "generation_id": "component-generation:abc",
-        "fact_key": "14b16c9352662170fdb4dc4c76dc13574ff6b9f5f57db3a5f3235a494248a5ac",
+        "fact_key": "114b55583788a3b8a5b1da0cabc36dbf2e3a1f840576d2b86fff249ada4aabed",
         "uri": "https://confluence.example.invalid/wiki/spaces/ENG/pages/1001",
         "record_id": "1001"
       },
       "payload": {
-        "content": "\u003ch1\u003ePlatform Runbook\u003c/h1\u003e\u003cp\u003eStart with the \u003ca href=\"https://docs.example.invalid/platform/overview\"\u003eplatform overview\u003c/a\u003e, then read \u003cac:link\u003e\u003cri:page ri:content-id=\"1002\"/\u003e\u003cac:plain-text-link-body\u003e\u003c![CDATA[On-call Guide]]\u003e\u003c/ac:plain-text-link-body\u003e\u003c/ac:link\u003e.\u003c/p\u003e\u003cp\u003eDesign notes live in \u003cac:link\u003e\u003cri:page ri:content-title=\"Design Notes\"/\u003e\u003c/ac:link\u003e and the diagram is \u003cac:link\u003e\u003cri:attachment ri:filename=\"topology.png\"/\u003e\u003c/ac:link\u003e.\u003c/p\u003e\u003cul\u003e\u003cli\u003e\u003cac:link\u003e\u003cri:url ri:value=\"https://status.example.invalid/board\"/\u003e\u003cac:plain-text-link-body\u003estatus board\u003c/ac:plain-text-link-body\u003e\u003c/ac:link\u003e\u003c/li\u003e\u003cli\u003e\u003ca href=\"mailto:oncall@example.invalid\"\u003epage the on-call\u003c/a\u003e\u003c/li\u003e\u003c/ul\u003e",
-        "content_format": "storage",
+        "content": "Start with the platform overview , then read . Design notes live in and the diagram is . status board page the on-call",
+        "content_format": "text",
         "document_id": "doc:confluence:1001",
-        "excerpt_hash": "sha256:bb62f4b49c7adac07b166373edb2843415b3a9751931ad6abdf81ee4954778ea",
+        "excerpt_hash": "sha256:e3fcb4dd0ceedeee2e6da672ec3a97385615209b8e669bcde37d9038e48a05ae",
+        "heading_level": 1,
         "heading_text": "Platform Runbook",
         "ordinal_path": [
           1
         ],
         "revision_id": "3",
-        "section_anchor": "body",
-        "section_id": "body",
-        "source_end_ref": "storage:body",
+        "section_anchor": "platform-runbook",
+        "section_id": "s1",
+        "source_end_ref": "storage:platform-runbook",
         "source_metadata": {
           "source_format": "storage"
         },
-        "source_start_ref": "storage:body",
-        "text_hash": "sha256:32d750d8dbc42bf2327aee7cb1f6124473c9bfc5d0ab604bb2147d6659502be1"
+        "source_start_ref": "storage:platform-runbook",
+        "text_hash": "sha256:e3fcb4dd0ceedeee2e6da672ec3a97385615209b8e669bcde37d9038e48a05ae"
       }
     },
     {
       "kind": "documentation_link",
       "schema_version": "1.0.0",
-      "stable_key": "9bbc27f0d02f73ee9be7347c3ea4edbb6387e33b73b6a8beea61569c7dedcc1f",
+      "stable_key": "73397dd78a07e5a3529687e1530a3ef3f283a1d62c0498e7a352d1540255ddc9",
       "source_confidence": "observed",
       "observed_at": "2026-10-01T12:00:00Z",
       "source_ref": {
         "source_system": "confluence",
         "scope_id": "doc-source:confluence:confluence.example.invalid:12345",
         "generation_id": "component-generation:abc",
-        "fact_key": "9bbc27f0d02f73ee9be7347c3ea4edbb6387e33b73b6a8beea61569c7dedcc1f",
+        "fact_key": "73397dd78a07e5a3529687e1530a3ef3f283a1d62c0498e7a352d1540255ddc9",
         "uri": "https://confluence.example.invalid/wiki/spaces/ENG/pages/1001",
         "record_id": "1001"
       },
       "payload": {
+        "anchor_text": "platform overview",
         "anchor_text_hash": "sha256:7eed19ef0a7f5ab19f9b44a8b1d0643a70aa4ec1762761f74d28c55243dc78bd",
         "document_id": "doc:confluence:1001",
         "link_id": "link:1",
         "revision_id": "3",
-        "section_id": "body",
+        "section_id": "s1",
         "target_kind": "external_uri",
         "target_uri": "https://docs.example.invalid/platform/overview"
       }
@@ -173,14 +178,14 @@
     {
       "kind": "documentation_link",
       "schema_version": "1.0.0",
-      "stable_key": "e8e533d8c5af612372d5bcc06ce6df60eda0e08da0d57541969914ec18d74336",
+      "stable_key": "126f78bd6e1444c3f7b49560ec192e996e24f643392ac18e88e2252fe13c71d1",
       "source_confidence": "observed",
       "observed_at": "2026-10-01T12:00:00Z",
       "source_ref": {
         "source_system": "confluence",
         "scope_id": "doc-source:confluence:confluence.example.invalid:12345",
         "generation_id": "component-generation:abc",
-        "fact_key": "e8e533d8c5af612372d5bcc06ce6df60eda0e08da0d57541969914ec18d74336",
+        "fact_key": "126f78bd6e1444c3f7b49560ec192e996e24f643392ac18e88e2252fe13c71d1",
         "uri": "https://confluence.example.invalid/wiki/spaces/ENG/pages/1001",
         "record_id": "1001"
       },
@@ -189,7 +194,7 @@
         "document_id": "doc:confluence:1001",
         "link_id": "link:2",
         "revision_id": "3",
-        "section_id": "body",
+        "section_id": "s1",
         "target_kind": "confluence_reference",
         "target_uri": "confluence:page:1002"
       }
@@ -197,14 +202,14 @@
     {
       "kind": "documentation_link",
       "schema_version": "1.0.0",
-      "stable_key": "3d24add05fa7fce81af6390e5d5649b31a1720be8ee0c103a45cf0a11effaea8",
+      "stable_key": "0285217e0f97b80c6ddfe12541799dabae1e9a795485e1cf25183b2291605b58",
       "source_confidence": "observed",
       "observed_at": "2026-10-01T12:00:00Z",
       "source_ref": {
         "source_system": "confluence",
         "scope_id": "doc-source:confluence:confluence.example.invalid:12345",
         "generation_id": "component-generation:abc",
-        "fact_key": "3d24add05fa7fce81af6390e5d5649b31a1720be8ee0c103a45cf0a11effaea8",
+        "fact_key": "0285217e0f97b80c6ddfe12541799dabae1e9a795485e1cf25183b2291605b58",
         "uri": "https://confluence.example.invalid/wiki/spaces/ENG/pages/1001",
         "record_id": "1001"
       },
@@ -213,7 +218,7 @@
         "document_id": "doc:confluence:1001",
         "link_id": "link:3",
         "revision_id": "3",
-        "section_id": "body",
+        "section_id": "s1",
         "target_kind": "confluence_reference",
         "target_uri": "confluence:page-title:Design Notes"
       }
@@ -221,14 +226,14 @@
     {
       "kind": "documentation_link",
       "schema_version": "1.0.0",
-      "stable_key": "153d15b7c4151b125851cb52f6235a6ea2176556c7222c3c6b1971be42ea2ee5",
+      "stable_key": "6dc401750d81aede150c406e02925a134d3098a5aee989828488739d7aec8ecd",
       "source_confidence": "observed",
       "observed_at": "2026-10-01T12:00:00Z",
       "source_ref": {
         "source_system": "confluence",
         "scope_id": "doc-source:confluence:confluence.example.invalid:12345",
         "generation_id": "component-generation:abc",
-        "fact_key": "153d15b7c4151b125851cb52f6235a6ea2176556c7222c3c6b1971be42ea2ee5",
+        "fact_key": "6dc401750d81aede150c406e02925a134d3098a5aee989828488739d7aec8ecd",
         "uri": "https://confluence.example.invalid/wiki/spaces/ENG/pages/1001",
         "record_id": "1001"
       },
@@ -237,7 +242,7 @@
         "document_id": "doc:confluence:1001",
         "link_id": "link:4",
         "revision_id": "3",
-        "section_id": "body",
+        "section_id": "s1",
         "target_kind": "confluence_reference",
         "target_uri": "confluence:attachment:topology.png"
       }
@@ -245,23 +250,24 @@
     {
       "kind": "documentation_link",
       "schema_version": "1.0.0",
-      "stable_key": "fe78d48c537dc3b38732c148cc31be731b4c08273d08694b0b3bbe6ea38ecbaf",
+      "stable_key": "37778947be48089cbd1ea99e4ea89790a0c9d314efc09b5e1d94fb5802fab268",
       "source_confidence": "observed",
       "observed_at": "2026-10-01T12:00:00Z",
       "source_ref": {
         "source_system": "confluence",
         "scope_id": "doc-source:confluence:confluence.example.invalid:12345",
         "generation_id": "component-generation:abc",
-        "fact_key": "fe78d48c537dc3b38732c148cc31be731b4c08273d08694b0b3bbe6ea38ecbaf",
+        "fact_key": "37778947be48089cbd1ea99e4ea89790a0c9d314efc09b5e1d94fb5802fab268",
         "uri": "https://confluence.example.invalid/wiki/spaces/ENG/pages/1001",
         "record_id": "1001"
       },
       "payload": {
+        "anchor_text": "status board",
         "anchor_text_hash": "sha256:3d0a1148734f150e348b7bcde827d57d00f1738924708c128eee5ca06e8119e9",
         "document_id": "doc:confluence:1001",
         "link_id": "link:5",
         "revision_id": "3",
-        "section_id": "body",
+        "section_id": "s1",
         "target_kind": "external_uri",
         "target_uri": "https://status.example.invalid/board"
       }
@@ -269,23 +275,24 @@
     {
       "kind": "documentation_link",
       "schema_version": "1.0.0",
-      "stable_key": "41dc6226561f20ffe8ced2a2177a2552bbc4e6caaf19d790dd52e767ef32d3eb",
+      "stable_key": "73bfed3dba3906e3f13e675b646ad8504bc54e9fbf22a3f6a01c11a719452769",
       "source_confidence": "observed",
       "observed_at": "2026-10-01T12:00:00Z",
       "source_ref": {
         "source_system": "confluence",
         "scope_id": "doc-source:confluence:confluence.example.invalid:12345",
         "generation_id": "component-generation:abc",
-        "fact_key": "41dc6226561f20ffe8ced2a2177a2552bbc4e6caaf19d790dd52e767ef32d3eb",
+        "fact_key": "73bfed3dba3906e3f13e675b646ad8504bc54e9fbf22a3f6a01c11a719452769",
         "uri": "https://confluence.example.invalid/wiki/spaces/ENG/pages/1001",
         "record_id": "1001"
       },
       "payload": {
+        "anchor_text": "page the on-call",
         "anchor_text_hash": "sha256:e8ea23e98685bb293450372871396ccb2020e75b4ed9c38d6ecbebf7e30c342a",
         "document_id": "doc:confluence:1001",
         "link_id": "link:6",
         "revision_id": "3",
-        "section_id": "body",
+        "section_id": "s1",
         "target_kind": "confluence_reference",
         "target_uri": "mailto:oncall@example.invalid"
       }
@@ -311,8 +318,12 @@
           "source_acl_state": "partial",
           "visibility": "credential_viewable"
         },
+        "ancestors": [
+          "1001"
+        ],
         "canonical_uri": "https://confluence.example.invalid/wiki/spaces/ENG/pages/1002",
         "content_hash": "sha256:de8a1b46d448e1f88b50693e544002d14179c8af84b2e757bd71eccbc486ffd9",
+        "document_class": "runbook",
         "document_id": "doc:confluence:1002",
         "document_type": "page",
         "document_updated_at": "2026-09-12T09:30:00.000Z",
@@ -333,26 +344,28 @@
           "space_id": "12345",
           "status": "current"
         },
-        "title": "On-call Guide"
+        "space_key": "ENG",
+        "title": "On-call Guide",
+        "version_author_id": "u-102"
       }
     },
     {
       "kind": "documentation_section",
       "schema_version": "1.1.0",
-      "stable_key": "db827291eb0d031fb713dd5e0ce85c970074e54cda15f84afeaf3adb913cb2d9",
+      "stable_key": "f75ba08a3acc7b65912bd6b2f22c875e4f170ba6ee3c233b122b92b6ebe1711d",
       "source_confidence": "observed",
       "observed_at": "2026-10-01T12:00:00Z",
       "source_ref": {
         "source_system": "confluence",
         "scope_id": "doc-source:confluence:confluence.example.invalid:12345",
         "generation_id": "component-generation:abc",
-        "fact_key": "db827291eb0d031fb713dd5e0ce85c970074e54cda15f84afeaf3adb913cb2d9",
+        "fact_key": "f75ba08a3acc7b65912bd6b2f22c875e4f170ba6ee3c233b122b92b6ebe1711d",
         "uri": "https://confluence.example.invalid/wiki/spaces/ENG/pages/1002",
         "record_id": "1002"
       },
       "payload": {
-        "content": "\u003cp\u003eEscalate via \u003ca href=\"https://docs.example.invalid/escalation\"\u003eescalation\u003c/a\u003e or \u003ca href=\"https://docs.example.invalid/escalation\"\u003eescalation again\u003c/a\u003e.\u003c/p\u003e",
-        "content_format": "storage",
+        "content": "Escalate via escalation or escalation again .",
+        "content_format": "text",
         "document_id": "doc:confluence:1002",
         "excerpt_hash": "sha256:6e23782222ec711a904e9a824f672019e1cda4b0ee2437158cd4c8122cb642ba",
         "heading_text": "On-call Guide",
@@ -361,35 +374,36 @@
         ],
         "revision_id": "1",
         "section_anchor": "body",
-        "section_id": "body",
+        "section_id": "s1",
         "source_end_ref": "storage:body",
         "source_metadata": {
           "source_format": "storage"
         },
         "source_start_ref": "storage:body",
-        "text_hash": "sha256:de8a1b46d448e1f88b50693e544002d14179c8af84b2e757bd71eccbc486ffd9"
+        "text_hash": "sha256:6e23782222ec711a904e9a824f672019e1cda4b0ee2437158cd4c8122cb642ba"
       }
     },
     {
       "kind": "documentation_link",
       "schema_version": "1.0.0",
-      "stable_key": "9cd9b56d214cdd465cdf4596d4c855afebcfc21438e80fc26fd8456d43af5824",
+      "stable_key": "02f240d7df3a5634ad8a3cc3f60bb5b65a18c8fbc0354676a805b9dffdfe5446",
       "source_confidence": "observed",
       "observed_at": "2026-10-01T12:00:00Z",
       "source_ref": {
         "source_system": "confluence",
         "scope_id": "doc-source:confluence:confluence.example.invalid:12345",
         "generation_id": "component-generation:abc",
-        "fact_key": "9cd9b56d214cdd465cdf4596d4c855afebcfc21438e80fc26fd8456d43af5824",
+        "fact_key": "02f240d7df3a5634ad8a3cc3f60bb5b65a18c8fbc0354676a805b9dffdfe5446",
         "uri": "https://confluence.example.invalid/wiki/spaces/ENG/pages/1002",
         "record_id": "1002"
       },
       "payload": {
+        "anchor_text": "escalation",
         "anchor_text_hash": "sha256:ac4b504daa20a3fde09e97f725b1b037dc7ef946b34504f1cc0a2ac558dd8087",
         "document_id": "doc:confluence:1002",
         "link_id": "link:1",
         "revision_id": "1",
-        "section_id": "body",
+        "section_id": "s1",
         "target_kind": "external_uri",
         "target_uri": "https://docs.example.invalid/escalation"
       }
@@ -397,23 +411,24 @@
     {
       "kind": "documentation_link",
       "schema_version": "1.0.0",
-      "stable_key": "aa3a4d11e79b414f0db668e707be6b5e2278748505b7ea26fa1ed278e66935df",
+      "stable_key": "8a637e1d2c2f63889fa2f7bfd5561f6e20252e4ba0901534398de6baed4926ce",
       "source_confidence": "observed",
       "observed_at": "2026-10-01T12:00:00Z",
       "source_ref": {
         "source_system": "confluence",
         "scope_id": "doc-source:confluence:confluence.example.invalid:12345",
         "generation_id": "component-generation:abc",
-        "fact_key": "aa3a4d11e79b414f0db668e707be6b5e2278748505b7ea26fa1ed278e66935df",
+        "fact_key": "8a637e1d2c2f63889fa2f7bfd5561f6e20252e4ba0901534398de6baed4926ce",
         "uri": "https://confluence.example.invalid/wiki/spaces/ENG/pages/1002",
         "record_id": "1002"
       },
       "payload": {
+        "anchor_text": "escalation again",
         "anchor_text_hash": "sha256:2e9ff2a5d4fb496da053031d11988e5ac73e36b43cc4234698a63345cc5e5aad",
         "document_id": "doc:confluence:1002",
         "link_id": "link:2",
         "revision_id": "1",
-        "section_id": "body",
+        "section_id": "s1",
         "target_kind": "external_uri",
         "target_uri": "https://docs.example.invalid/escalation"
       }
@@ -439,8 +454,12 @@
           "source_acl_state": "partial",
           "visibility": "credential_viewable"
         },
+        "ancestors": [
+          "1001"
+        ],
         "canonical_uri": "https://confluence.example.invalid/wiki/spaces/ENG/pages/1003",
         "content_hash": "sha256:0d56ca6c395c46af4afe7b9a9559ddc216cbf7dd5ecdf38caf4d2cb8980aa3b9",
+        "document_class": "general",
         "document_id": "doc:confluence:1003",
         "document_type": "page",
         "document_updated_at": "2026-09-14T10:15:30.123Z",
@@ -464,26 +483,27 @@
           "space_id": "12345",
           "status": "current"
         },
+        "space_key": "ENG",
         "title": "Unicode — Notes ☃"
       }
     },
     {
       "kind": "documentation_section",
       "schema_version": "1.1.0",
-      "stable_key": "62355aafc9f881b26aa7a86cbc12859ac0ce00155e1bd35f22b9f5967d27ff1b",
+      "stable_key": "bf6c69392af32e06d0a9fbde92d4f0a0c35ae448f72a5740e88deb44aff014cb",
       "source_confidence": "observed",
       "observed_at": "2026-10-01T12:00:00Z",
       "source_ref": {
         "source_system": "confluence",
         "scope_id": "doc-source:confluence:confluence.example.invalid:12345",
         "generation_id": "component-generation:abc",
-        "fact_key": "62355aafc9f881b26aa7a86cbc12859ac0ce00155e1bd35f22b9f5967d27ff1b",
+        "fact_key": "bf6c69392af32e06d0a9fbde92d4f0a0c35ae448f72a5740e88deb44aff014cb",
         "uri": "https://confluence.example.invalid/wiki/spaces/ENG/pages/1003",
         "record_id": "1003"
       },
       "payload": {
-        "content": "\u003cp\u003eCafé \u0026amp; crème \u0026lt;tag\u0026gt; \u0026nbsp;done\u003c/p\u003e",
-        "content_format": "storage",
+        "content": "Café \u0026 crème \u003ctag\u003e done",
+        "content_format": "text",
         "document_id": "doc:confluence:1003",
         "excerpt_hash": "sha256:a867d1075b963f638a0d2939bd2227d746ea8e2425ba5814d044a21cb21a346a",
         "heading_text": "Unicode — Notes ☃",
@@ -492,13 +512,13 @@
         ],
         "revision_id": "7",
         "section_anchor": "body",
-        "section_id": "body",
+        "section_id": "s1",
         "source_end_ref": "storage:body",
         "source_metadata": {
           "source_format": "storage"
         },
         "source_start_ref": "storage:body",
-        "text_hash": "sha256:0d56ca6c395c46af4afe7b9a9559ddc216cbf7dd5ecdf38caf4d2cb8980aa3b9"
+        "text_hash": "sha256:a867d1075b963f638a0d2939bd2227d746ea8e2425ba5814d044a21cb21a346a"
       }
     }
   ],

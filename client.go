@@ -21,9 +21,10 @@ import (
 
 const (
 	defaultHTTPTimeout = 30 * time.Second
-	// maxCursorPages defensively bounds the paginated fetches issued while
-	// walking one cursor (_links.next) chain, even when max_total_pages is set
-	// very high. It guards against a provider that never ends the chain.
+	// maxCursorPages is the default defensive bound on the paginated fetches
+	// issued while walking one cursor (_links.next) chain, even when
+	// max_total_pages is set very high. HTTPClientConfig.MaxCursorPages
+	// overrides it. It guards against a provider that never ends the chain.
 	maxCursorPages = 200
 	// maxRedirects bounds same-host redirects the default client follows.
 	maxRedirects = 3
@@ -38,8 +39,9 @@ const (
 // stop) dropped records the provider still had to return.
 type Client interface {
 	GetSpace(ctx context.Context, id string) (Space, error)
+	ListSpaces(ctx context.Context, limit int, maxTotalSpaces int) (spaces []Space, truncated bool, err error)
 	ListSpacePages(ctx context.Context, spaceID string, limit int, maxTotalPages int) (pages []Page, truncated bool, err error)
-	ListPageTree(ctx context.Context, rootPageID string, limit int, maxTotalPages int) (ids []string, truncated bool, err error)
+	ListPageTree(ctx context.Context, rootPageID string, limit int, maxTotalPages int) (ids []string, skipped int, truncated bool, err error)
 	GetPage(ctx context.Context, id string) (Page, error)
 }
 
@@ -51,17 +53,21 @@ type HTTPClientConfig struct {
 	MaxResponseBytes int64
 	// Clock supplies the time used to interpret an HTTP-date Retry-After.
 	Clock func() time.Time
+	// MaxCursorPages bounds the paginated fetches in one cursor walk; zero or
+	// negative selects the defensive default.
+	MaxCursorPages int
 }
 
 // HTTPClient is a read-only Confluence Cloud REST API v2 client. It issues GET
 // requests only and never sends credentials to a host other than BaseURL.
 type HTTPClient struct {
-	baseURL     *url.URL
-	credentials Credentials
-	client      *http.Client
-	maxBytes    int64
-	clock       func() time.Time
-	stats       *requestStats
+	baseURL        *url.URL
+	credentials    Credentials
+	client         *http.Client
+	maxBytes       int64
+	clock          func() time.Time
+	maxCursorPages int
+	stats          *requestStats
 }
 
 // NewHTTPClient creates a read-only Confluence HTTP client.
@@ -92,12 +98,13 @@ func NewHTTPClient(config HTTPClientConfig) (*HTTPClient, error) {
 		clock = time.Now
 	}
 	return &HTTPClient{
-		baseURL:     baseURL,
-		credentials: creds,
-		client:      client,
-		maxBytes:    maxBytes,
-		clock:       clock,
-		stats:       &requestStats{},
+		baseURL:        baseURL,
+		credentials:    creds,
+		client:         client,
+		maxBytes:       maxBytes,
+		clock:          clock,
+		maxCursorPages: config.MaxCursorPages,
+		stats:          &requestStats{},
 	}, nil
 }
 
@@ -126,104 +133,6 @@ func (c *HTTPClient) GetSpace(ctx context.Context, id string) (Space, error) {
 		return Space{}, err
 	}
 	return space, nil
-}
-
-// ListSpacePages reads current pages visible in a Confluence space, bounded by
-// both the per-request limit and maxTotalPages across the whole cursor walk.
-// The returned bool is true when the walk stopped (at maxTotalPages, the
-// defensive maxCursorPages backstop, or a repeated cursor) while the provider
-// still had more data to return; it is never a false positive from the walk's
-// own natural end.
-func (c *HTTPClient) ListSpacePages(ctx context.Context, spaceID string, limit int, maxTotalPages int) ([]Page, bool, error) {
-	values := url.Values{}
-	values.Set("body-format", "storage")
-	values.Set("status", "current")
-	values.Set("limit", strconv.Itoa(limit))
-	maxTotalPages = normalizedMaxTotalPages(maxTotalPages)
-
-	var out []Page
-	seen := map[string]struct{}{}
-	endpoint := "/api/v2/spaces/" + url.PathEscape(spaceID) + "/pages"
-	fetched := 0
-	for endpoint != "" {
-		if fetched >= maxCursorPages {
-			return out, true, nil
-		}
-		if _, repeated := seen[endpoint]; repeated {
-			return out, true, nil
-		}
-		seen[endpoint] = struct{}{}
-		var response pageListResponse
-		if err := c.getJSON(ctx, endpoint, values, &response); err != nil {
-			return nil, false, err
-		}
-		fetched++
-		out = append(out, response.Results...)
-		endpoint = response.Links.Next
-		values = nil
-		if len(out) >= maxTotalPages {
-			// Compute truncation before slicing: records are dropped when this
-			// page overflowed the cap even if it was the terminal page.
-			truncated := len(out) > maxTotalPages || endpoint != ""
-			return out[:maxTotalPages], truncated, nil
-		}
-	}
-	return out, false, nil
-}
-
-// ListPageTree returns the root page id and descendant page ids, bounded by
-// both the per-request limit and maxTotalPages (including the root id itself)
-// across the whole cursor walk. See ListSpacePages for the truncated contract.
-func (c *HTTPClient) ListPageTree(ctx context.Context, rootPageID string, limit int, maxTotalPages int) ([]string, bool, error) {
-	values := url.Values{}
-	values.Set("limit", strconv.Itoa(limit))
-	maxTotalPages = normalizedMaxTotalPages(maxTotalPages)
-
-	ids := []string{rootPageID}
-	seen := map[string]struct{}{}
-	endpoint := "/api/v2/pages/" + url.PathEscape(rootPageID) + "/descendants"
-	fetched := 0
-	for endpoint != "" {
-		if fetched >= maxCursorPages {
-			return ids, true, nil
-		}
-		if _, repeated := seen[endpoint]; repeated {
-			return ids, true, nil
-		}
-		seen[endpoint] = struct{}{}
-		var response struct {
-			Results []struct {
-				ID   string `json:"id"`
-				Type string `json:"type"`
-			} `json:"results"`
-			Links Links `json:"_links"`
-		}
-		if err := c.getJSON(ctx, endpoint, values, &response); err != nil {
-			return nil, false, err
-		}
-		fetched++
-		for _, result := range response.Results {
-			if strings.EqualFold(result.Type, "page") && strings.TrimSpace(result.ID) != "" {
-				ids = append(ids, result.ID)
-			}
-		}
-		endpoint = response.Links.Next
-		values = nil
-		if len(ids) >= maxTotalPages {
-			truncated := len(ids) > maxTotalPages || endpoint != ""
-			return ids[:maxTotalPages], truncated, nil
-		}
-	}
-	return ids, false, nil
-}
-
-// normalizedMaxTotalPages defends the list walks against a caller that left
-// the cap at zero.
-func normalizedMaxTotalPages(value int) int {
-	if value <= 0 {
-		return defaultMaxTotalPages
-	}
-	return value
 }
 
 // GetPage reads one Confluence page with body, labels, and version.
@@ -397,6 +306,8 @@ func operationOf(requestPath string) string {
 	switch {
 	case strings.HasSuffix(cleaned, "/descendants"):
 		return "list_page_tree"
+	case strings.HasSuffix(cleaned, "/spaces"):
+		return "list_spaces"
 	case strings.HasSuffix(cleaned, "/pages"):
 		return "list_pages"
 	case strings.Contains(cleaned, "/pages/"):

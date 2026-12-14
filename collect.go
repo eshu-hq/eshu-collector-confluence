@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	sdk "github.com/eshu-hq/eshu/sdk/go/collector"
+	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
 // Collector reads one claimed Confluence scope and returns one SDK result.
@@ -97,11 +97,12 @@ func (c *Collector) collect(ctx context.Context, claim sdk.Claim, clock func() t
 	if err != nil {
 		return terminalResult(claim, startedAt, FailureInvalidConfig)
 	}
-	snap, err := readSnapshot(runCtx, client, c.Config)
+	cfg := resolveUpdatedSince(c.Config, startedAt)
+	snap, err := readSnapshot(runCtx, client, cfg)
 	if err != nil {
 		return c.failure(claim, startedAt, err)
 	}
-	builder := factBuilder{claim: claim, cfg: c.Config, observedAt: startedAt}
+	builder := factBuilder{claim: claim, cfg: cfg, observedAt: startedAt}
 	built, err := builder.assemble(runCtx, snap)
 	if err != nil {
 		return c.failure(claim, startedAt, err)
@@ -119,6 +120,7 @@ func (c *Collector) client(clock func() time.Time) (Client, error) {
 		HTTP:             c.HTTP,
 		MaxResponseBytes: c.Config.MaxResponseBytes,
 		Clock:            clock,
+		MaxCursorPages:   c.Config.MaxCursorPages,
 	})
 	if err != nil {
 		return nil, err
@@ -145,6 +147,7 @@ func (c *Collector) success(claim sdk.Claim, observedAt, finishedAt time.Time, b
 		status.WarningCount = warnings
 	}
 	result := base(claim, state, observedAt)
+	result.Generation.TrustedDeletion = c.Config.AllowEmptySuccessor
 	result.Generation.FreshnessHint = freshnessHint(built.facts)
 	result.Facts = built.facts
 	result.Statuses = []sdk.Status{status}

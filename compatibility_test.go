@@ -7,16 +7,16 @@ import (
 	"strings"
 	"testing"
 
-	sdk "github.com/eshu-hq/eshu/sdk/go/collector"
+	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
 // supportedCoreRange is the manifest compatibleCore this collector pins,
-// matching the sdk-compatibility row for SDK v0.2.0. The collector emits only
-// fields the published SDK v0.2.0 defines, so any core in the range decodes
+// matching the sdk-compatibility row for the pinned SDKs. The collector emits only
+// fields the published SDKs define, so any core in the range decodes
 // its results.
 const supportedCoreRange = ">=0.0.5 <0.2.0"
 
-// TestCompatibilityMatrixSupportedPair proves the pinned SDK v0.2.0 protocol
+// TestCompatibilityMatrixSupportedPair proves the pinned SDK protocol
 // and manifest range hold together and a result passes the host checks.
 func TestCompatibilityMatrixSupportedPair(t *testing.T) {
 	t.Parallel()

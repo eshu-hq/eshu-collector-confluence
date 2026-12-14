@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	sdk "github.com/eshu-hq/eshu/sdk/go/collector"
+	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
 // failureClass returns the failure class of a retryable or terminal result.
@@ -177,7 +177,9 @@ func TestCollectPageFailureMidWalkIsClassified(t *testing.T) {
 
 	site := twoPageSite(t)
 	overrideStatus(site, "/wiki/api/v2/pages/1002", 503, nil)
-	outcome := collectOnce(t, site, testConfig(site), testClaim())
+	cfg := testConfig(site)
+	cfg.SpaceID, cfg.RootPageID = "", "1001" // tree mode fetches each page detail
+	outcome := collectOnce(t, site, cfg, testClaim())
 	if outcome.State != sdk.ResultRetryable || failureClassOf(t, outcome) != FailureProviderUnavailable {
 		t.Fatalf("state %q class %q, want retryable provider-unavailable", outcome.State, failureClassOf(t, outcome))
 	}
@@ -191,11 +193,16 @@ func TestCollectLowestIndexFailureWinsAmongConcurrentFetches(t *testing.T) {
 
 	site := newFakeSite(t)
 	for _, id := range []string{"5001", "5002", "5003", "5004"} {
-		site.addPage(samplePage(id, id))
+		page := samplePage(id, id)
+		if id != "5001" {
+			page.ParentID = "5001"
+		}
+		site.addPage(page)
 	}
 	overrideStatus(site, "/wiki/api/v2/pages/5002", 429, nil)
 	overrideStatus(site, "/wiki/api/v2/pages/5004", 401, nil)
 	cfg := testConfig(site)
+	cfg.SpaceID, cfg.RootPageID = "", "5001" // tree mode fetches each page detail
 	cfg.FetchConcurrency = 4
 	for i := 0; i < 5; i++ {
 		outcome := collectOnce(t, site, cfg, testClaim())

@@ -12,33 +12,75 @@ import (
 	"golang.org/x/net/html"
 )
 
-// extractedLink is one outbound link found in a page body.
+// extractedLink is one outbound link found in a page body. macroType and
+// targetKind are empty unless a macro or a work-item target supplied them;
+// href is already credential-sanitized when the link leaves extractLinks.
 type extractedLink struct {
-	href string
-	text string
+	href       string
+	text       string
+	macroType  string
+	targetKind string
 }
 
-// extractLinks returns the hyperlinks and Confluence storage links in body, in
-// document order. A body the HTML parser rejects yields no links. The walk is
-// iterative so a hostile, deeply nested body cannot exhaust the stack.
+// extractLinks returns the hyperlinks, Confluence storage links, and macro
+// links in body, in document order. A body the HTML parser rejects yields no
+// links. The walk is iterative so a hostile, deeply nested body cannot
+// exhaust the stack. Links nested inside an ac:link or a structured macro are
+// reported once, by the outermost construct that owns them.
 func extractLinks(body string) []extractedLink {
 	root, err := html.Parse(strings.NewReader(body))
 	if err != nil {
 		return nil
 	}
 	var links []extractedLink
+	skip := map[*html.Node]struct{}{}
+	appendLink := func(link extractedLink) {
+		original := link.href
+		link.href = sanitizeTargetURI(link.href)
+		// An anchor that is the raw URL itself (code macros, bare resource
+		// links) must follow the sanitized form, never carry credentials.
+		if link.text == original {
+			link.text = link.href
+		}
+		if link.href != "" {
+			links = append(links, link)
+		}
+	}
+	markSubtree := func(node *html.Node) {
+		walkSubtree(node, func(current *html.Node) bool {
+			skip[current] = struct{}{}
+			return true
+		})
+	}
 	walkPreorder(root, func(node *html.Node) {
 		if node.Type != html.ElementNode {
+			return
+		}
+		if _, owned := skip[node]; owned {
 			return
 		}
 		switch node.Data {
 		case "a":
 			if href := attr(node, "href"); href != "" {
-				links = append(links, extractedLink{href: href, text: nodeText(node)})
+				appendLink(extractedLink{href: href, text: nodeText(node)})
 			}
 		case "ac:link":
+			markSubtree(node)
 			if href := confluenceStorageHref(node); href != "" {
-				links = append(links, extractedLink{href: href, text: nodeText(node)})
+				appendLink(extractedLink{href: href, text: nodeText(node)})
+			}
+		case "ac:structured-macro":
+			markSubtree(node)
+			for _, link := range macroLinks(node) {
+				appendLink(link)
+			}
+		case "ri:page", "ri:url", "ri:attachment":
+			if href := resourceHref(node); href != "" {
+				text := nodeText(node)
+				if text == "" {
+					text = attr(node, "ri:content-title")
+				}
+				appendLink(extractedLink{href: href, text: text})
 			}
 		}
 	})
@@ -50,22 +92,7 @@ func confluenceStorageHref(link *html.Node) string {
 	if resource == nil {
 		return ""
 	}
-	switch resource.Data {
-	case "ri:page":
-		if id := attr(resource, "ri:content-id"); id != "" {
-			return "confluence:page:" + id
-		}
-		if title := attr(resource, "ri:content-title"); title != "" {
-			return "confluence:page-title:" + title
-		}
-	case "ri:attachment":
-		if filename := attr(resource, "ri:filename"); filename != "" {
-			return "confluence:attachment:" + filename
-		}
-	case "ri:url":
-		return attr(resource, "ri:value")
-	}
-	return ""
+	return resourceHref(resource)
 }
 
 func firstResourceNode(node *html.Node) *html.Node {
@@ -236,10 +263,32 @@ func parentDocumentID(parentID string) string {
 }
 
 func targetKind(href string) string {
+	if strings.HasPrefix(href, "jira://") {
+		return "work_item"
+	}
 	if strings.HasPrefix(href, "http://") || strings.HasPrefix(href, "https://") {
+		if isGitHubRepoURL(href) {
+			return "repository"
+		}
 		return "external_uri"
 	}
 	return "confluence_reference"
+}
+
+// isGitHubRepoURL reports whether href is a github.com URL naming at least an
+// owner/repository path pair.
+func isGitHubRepoURL(href string) bool {
+	parsed, err := url.Parse(href)
+	if err != nil || !strings.EqualFold(parsed.Host, "github.com") {
+		return false
+	}
+	segments := 0
+	for _, segment := range strings.Split(parsed.Path, "/") {
+		if segment != "" {
+			segments++
+		}
+	}
+	return segments >= 2
 }
 
 func firstNonEmpty(values ...string) string {

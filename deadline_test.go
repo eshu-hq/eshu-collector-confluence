@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	sdk "github.com/eshu-hq/eshu/sdk/go/collector"
+	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
 // deadlineProbe is a Client that records the deadline of the context the
@@ -44,8 +44,12 @@ func (p *deadlineProbe) ListSpacePages(context.Context, string, int, int) ([]Pag
 	return nil, false, p.fail()
 }
 
-func (p *deadlineProbe) ListPageTree(context.Context, string, int, int) ([]string, bool, error) {
+func (p *deadlineProbe) ListSpaces(context.Context, int, int) ([]Space, bool, error) {
 	return nil, false, p.fail()
+}
+
+func (p *deadlineProbe) ListPageTree(context.Context, string, int, int) ([]string, int, bool, error) {
+	return nil, 0, false, p.fail()
 }
 
 func (p *deadlineProbe) GetPage(context.Context, string) (Page, error) {

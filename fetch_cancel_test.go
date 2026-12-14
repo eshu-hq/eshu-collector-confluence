@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	sdk "github.com/eshu-hq/eshu/sdk/go/collector"
+	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
 // cancelAfterFirstClient serves a fixed page list and cancels the caller's
@@ -34,8 +34,12 @@ func (c *cancelAfterFirstClient) ListSpacePages(context.Context, string, int, in
 	return pages, false, nil
 }
 
-func (c *cancelAfterFirstClient) ListPageTree(context.Context, string, int, int) ([]string, bool, error) {
-	return c.ids, false, nil
+func (c *cancelAfterFirstClient) ListSpaces(context.Context, int, int) ([]Space, bool, error) {
+	return []Space{{ID: "12345", Key: "ENG"}}, false, nil
+}
+
+func (c *cancelAfterFirstClient) ListPageTree(context.Context, string, int, int) ([]string, int, bool, error) {
+	return c.ids, 0, false, nil
 }
 
 func (c *cancelAfterFirstClient) GetPage(_ context.Context, id string) (Page, error) {

@@ -58,10 +58,9 @@ and commits, so the collector stores nothing itself.
 ## Related repos
 
 Neighbours, not extra build dependencies. The SDK this build uses is
-`github.com/eshu-hq/eshu/sdk/go/collector` and
-`github.com/eshu-hq/eshu/sdk/go/factschema`, both at `v0.2.0` in
-`go.mod`, and those modules live in the Eshu core repo, not in
-`eshu-sdk`. Please don't swap in a different SDK line; the exact pins
+`github.com/eshu-hq/eshu-sdk/collector` (`v0.2.0-rc.4`) and
+`github.com/eshu-hq/eshu-sdk/factschema` (`v0.1.0-rc.25`) in
+`go.mod`. Please don't swap in a different SDK line; the exact pins
 are in [configuration](docs/reference/configuration.md).
 
 - [Eshu core](https://github.com/eshu-hq/eshu) runs this collector and

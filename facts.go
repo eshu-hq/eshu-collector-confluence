@@ -13,8 +13,8 @@ import (
 	"strconv"
 	"time"
 
-	sdk "github.com/eshu-hq/eshu/sdk/go/collector"
-	documentationv1 "github.com/eshu-hq/eshu/sdk/go/factschema/documentation/v1"
+	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	documentationv1 "github.com/eshu-hq/eshu-sdk/factschema/documentation/v1"
 
 	"github.com/eshu-hq/eshu-collector-confluence/internal/stableid"
 )
@@ -44,6 +44,8 @@ type pageGroup struct {
 // assembled is the fact set for one claim and what was left out of it.
 type assembled struct {
 	facts []sdk.Fact
+	// spaceKeys carries the multi-space discovery keys for the source fact.
+	spaceKeys []string
 	// pageCount is the number of pages whose facts are in the result.
 	pageCount int
 	// skipped counts pages left out: unreadable, oversize, or over budget.
@@ -58,7 +60,7 @@ func (b factBuilder) documentID(page Page) string { return "doc:confluence:" + p
 // byte budget. Pages are visited in id order and a page is included whole or
 // not at all: the source fact's counts always describe the included pages.
 func (b factBuilder) assemble(ctx context.Context, snap snapshot) (assembled, error) {
-	out := assembled{skipped: snap.skipped, truncated: snap.truncated}
+	out := assembled{skipped: snap.skipped, truncated: snap.truncated, spaceKeys: snap.spaceKeys}
 	budget := b.cfg.MaxResultBytes - resultOverheadBytes - sourceReserveBytes
 	used := 0
 	var pageFacts []sdk.Fact
@@ -70,7 +72,7 @@ func (b factBuilder) assemble(ctx context.Context, snap snapshot) (assembled, er
 			out.skipped++
 			continue
 		}
-		group, err := b.pageFacts(page)
+		group, err := b.pageFacts(page, snap.spaceKeyFor(page))
 		if err != nil {
 			return assembled{}, err
 		}
@@ -97,22 +99,30 @@ func (b factBuilder) sourceID() string { return b.claim.Scope.ID }
 
 func (b factBuilder) sourceFact(space Space, state assembled) (sdk.Fact, error) {
 	externalID := firstNonEmpty(space.ID, b.cfg.RootPageID)
+	metadata := map[string]string{
+		"page_count":       strconv.Itoa(state.pageCount),
+		"failure_count":    strconv.Itoa(state.skipped),
+		"sync_status":      syncStatus(state.skipped),
+		"coverage_warning": coverageWarning(state.truncated),
+		"max_total_pages":  strconv.Itoa(normalizedMaxTotalPages(b.cfg.MaxTotalPages)),
+	}
+	if len(state.spaceKeys) > 1 {
+		metadata["space_count"] = strconv.Itoa(len(state.spaceKeys))
+	}
+	labels := state.spaceKeys
+	if len(labels) == 0 {
+		labels = nonEmptyStrings(firstNonEmpty(space.Key, b.cfg.SpaceKey))
+	}
 	payload, err := encodeSource(documentationv1.Source{
-		SourceID:     b.sourceID(),
-		SourceSystem: SourceSystem,
-		ExternalID:   externalID,
-		DisplayName:  strPtr(firstNonEmpty(space.Name, space.Key, b.cfg.RootPageID)),
-		BaseURI:      strPtr(b.cfg.BaseURL),
-		SourceType:   strPtr(b.sourceType()),
-		Labels:       nonEmptyStrings(firstNonEmpty(space.Key, b.cfg.SpaceKey)),
-		ACLSummary:   partialACL(sourceACLPartialCause),
-		SourceMetadata: map[string]string{
-			"page_count":       strconv.Itoa(state.pageCount),
-			"failure_count":    strconv.Itoa(state.skipped),
-			"sync_status":      syncStatus(state.skipped),
-			"coverage_warning": coverageWarning(state.truncated),
-			"max_total_pages":  strconv.Itoa(normalizedMaxTotalPages(b.cfg.MaxTotalPages)),
-		},
+		SourceID:       b.sourceID(),
+		SourceSystem:   SourceSystem,
+		ExternalID:     externalID,
+		DisplayName:    strPtr(firstNonEmpty(space.Name, space.Key, b.cfg.RootPageID)),
+		BaseURI:        strPtr(b.cfg.BaseURL),
+		SourceType:     strPtr(b.sourceType()),
+		Labels:         labels,
+		ACLSummary:     partialACL(sourceACLPartialCause),
+		SourceMetadata: metadata,
 	})
 	if err != nil {
 		return sdk.Fact{}, fmt.Errorf("encode documentation_source: %w", err)
@@ -122,72 +132,95 @@ func (b factBuilder) sourceFact(space Space, state assembled) (sdk.Fact, error) 
 }
 
 func (b factBuilder) sourceType() string {
+	if b.cfg.DiscoverSpaces {
+		return "confluence_spaces"
+	}
 	if b.cfg.SpaceID != "" {
 		return "confluence_space"
 	}
 	return "confluence_page_tree"
 }
 
-// pageFacts builds the document, section, and link facts for one page.
-func (b factBuilder) pageFacts(page Page) (pageGroup, error) {
+// pageFacts builds the document, section, and link facts for one page. The
+// body splits into heading-structured sections; each section's content is
+// normalized plain text and its text_hash is computed over that plain text,
+// never the raw storage HTML. Links attach to the section they were found in.
+func (b factBuilder) pageFacts(page Page, spaceKey string) (pageGroup, error) {
 	body := page.Body.Storage.Value
 	format := firstNonEmpty(page.Body.Storage.Representation, "storage")
 	revision := strconv.Itoa(page.Version.Number)
 	documentID := b.documentID(page)
 	uri := canonicalURI(b.cfg.BaseURL, page)
+	sections := splitSections(body, page.Title)
 
 	var facts []sdk.Fact
-	documentPayload, err := encodeDocument(documentv1(b.sourceID(), documentID, revision, format, uri, page))
+	documentPayload, err := encodeDocument(documentv1(b.sourceID(), documentID, revision, format, uri, page, spaceKey, sectionHeadings(sections)))
 	if err != nil {
 		return pageGroup{}, fmt.Errorf("encode documentation_document: %w", err)
 	}
 	documentKey := stableid.Document(b.sourceID(), documentID, page.ID, revision)
 	facts = append(facts, b.fact(FactKindDocument, SchemaVersion, documentKey, documentPayload, uri, page.ID))
 
-	textHash, excerptHash := hashText(body), hashText(plainText(body))
-	section := documentationv1.Section{
-		DocumentID:     documentID,
-		RevisionID:     revision,
-		SectionID:      "body",
-		SectionAnchor:  strPtr("body"),
-		HeadingText:    strPtr(page.Title),
-		OrdinalPath:    []int{1},
-		Content:        strPtr(body),
-		ContentFormat:  strPtr(format),
-		TextHash:       strPtr(textHash),
-		ExcerptHash:    strPtr(excerptHash),
-		SourceStartRef: strPtr("storage:body"),
-		SourceEndRef:   strPtr("storage:body"),
-		SourceMetadata: map[string]string{"source_format": format},
-	}
-	sectionPayload, err := encodeSection(section)
-	if err != nil {
-		return pageGroup{}, fmt.Errorf("encode documentation_section: %w", err)
-	}
-	sectionKey := stableid.Section(stableid.SectionIdentity{
-		DocumentID: documentID, RevisionID: revision, SectionID: "body", SectionAnchor: "body",
-		OrdinalPath: []int{1}, TextHash: textHash, ExcerptHash: excerptHash,
-	})
-	facts = append(facts, b.fact(FactKindSection, SectionSchemaVersion, sectionKey, sectionPayload, uri, page.ID))
-
-	for index, link := range extractLinks(body) {
-		linkID := "link:" + strconv.Itoa(index+1)
-		linkPayload, err := encodeLink(documentationv1.Link{
-			DocumentID:     documentID,
-			RevisionID:     strPtr(revision),
-			SectionID:      strPtr("body"),
-			LinkID:         linkID,
-			TargetURI:      link.href,
-			TargetKind:     strPtr(targetKind(link.href)),
-			AnchorTextHash: strPtr(hashText(link.text)),
-		})
-		if err != nil {
-			return pageGroup{}, fmt.Errorf("encode documentation_link: %w", err)
+	linkSeq := 0
+	for _, sec := range sections {
+		textHash := hashText(sec.Plain)
+		excerptHash := hashText(excerptOf(sec.Plain))
+		section := documentationv1.Section{
+			DocumentID:      documentID,
+			RevisionID:      revision,
+			SectionID:       sec.ID,
+			SectionAnchor:   strPtr(sec.Anchor),
+			HeadingText:     strPtr(sec.HeadingText),
+			OrdinalPath:     sec.OrdinalPath,
+			Content:         strPtr(sec.Plain),
+			ContentFormat:   strPtr("text"),
+			TextHash:        strPtr(textHash),
+			ExcerptHash:     strPtr(excerptHash),
+			ParentSectionID: strPtr(sec.ParentID),
+			SourceStartRef:  strPtr("storage:" + sec.Anchor),
+			SourceEndRef:    strPtr("storage:" + sec.Anchor),
+			SourceMetadata:  map[string]string{"source_format": format},
 		}
-		linkKey := stableid.Link(stableid.LinkIdentity{
-			DocumentID: documentID, RevisionID: revision, SectionID: "body", LinkID: linkID, TargetURI: link.href,
+		if sec.HeadingLevel > 0 {
+			level := sec.HeadingLevel
+			section.HeadingLevel = &level
+		}
+		sectionPayload, err := encodeSection(section)
+		if err != nil {
+			return pageGroup{}, fmt.Errorf("encode documentation_section: %w", err)
+		}
+		sectionKey := stableid.Section(stableid.SectionIdentity{
+			DocumentID: documentID, RevisionID: revision, SectionID: sec.ID, SectionAnchor: sec.Anchor,
+			OrdinalPath: sec.OrdinalPath, TextHash: textHash, ExcerptHash: excerptHash,
 		})
-		facts = append(facts, b.fact(FactKindLink, SchemaVersion, linkKey, linkPayload, uri, page.ID))
+		facts = append(facts, b.fact(FactKindSection, SectionSchemaVersion, sectionKey, sectionPayload, uri, page.ID))
+
+		for _, link := range extractLinks(sec.HTML) {
+			linkSeq++
+			linkID := "link:" + strconv.Itoa(linkSeq)
+			kind := link.targetKind
+			if kind == "" {
+				kind = targetKind(link.href)
+			}
+			linkPayload, err := encodeLink(documentationv1.Link{
+				DocumentID:     documentID,
+				RevisionID:     strPtr(revision),
+				SectionID:      strPtr(sec.ID),
+				LinkID:         linkID,
+				TargetURI:      link.href,
+				TargetKind:     strPtr(kind),
+				AnchorText:     anchorTextPtr(link.text),
+				AnchorTextHash: strPtr(hashText(link.text)),
+				MacroType:      strPtr(link.macroType),
+			})
+			if err != nil {
+				return pageGroup{}, fmt.Errorf("encode documentation_link: %w", err)
+			}
+			linkKey := stableid.Link(stableid.LinkIdentity{
+				DocumentID: documentID, RevisionID: revision, SectionID: sec.ID, LinkID: linkID, TargetURI: link.href,
+			})
+			facts = append(facts, b.fact(FactKindLink, SchemaVersion, linkKey, linkPayload, uri, page.ID))
+		}
 	}
 	size, err := encodedSize(facts)
 	if err != nil {
@@ -196,9 +229,29 @@ func (b factBuilder) pageFacts(page Page) (pageGroup, error) {
 	return pageGroup{facts: facts, bytes: size}, nil
 }
 
-func documentv1(sourceID, documentID, revision, format, uri string, page Page) documentationv1.Document {
+func sectionHeadings(sections []pageSection) []string {
+	headings := make([]string, 0, len(sections))
+	for _, sec := range sections {
+		if sec.HeadingLevel > 0 {
+			headings = append(headings, sec.HeadingText)
+		}
+	}
+	return headings
+}
+
+// anchorTextPtr returns the plaintext anchor text, or nil when the text is
+// empty or is itself a personal email address (hash-only then).
+func anchorTextPtr(text string) *string {
+	if text == "" || isEmailLikeAnchor(text) {
+		return nil
+	}
+	redacted := redactPlainText(text)
+	return &redacted
+}
+
+func documentv1(sourceID, documentID, revision, format, uri string, page Page, spaceKey string, headings []string) documentationv1.Document {
 	var owners []documentationv1.OwnerRef
-	if owner := firstNonEmpty(page.OwnerID, page.AuthorID); owner != "" {
+	if owner := safeAccountID(firstNonEmpty(page.OwnerID, page.AuthorID)); owner != "" {
 		owners = []documentationv1.OwnerRef{{Kind: strPtr("confluence_user"), ID: strPtr(owner)}}
 	}
 	return documentationv1.Document{
@@ -217,11 +270,15 @@ func documentv1(sourceID, documentID, revision, format, uri string, page Page) d
 		SourceMetadata: map[string]string{
 			"space_id":  page.SpaceID,
 			"status":    page.Status,
-			"owner_id":  page.OwnerID,
-			"author_id": page.AuthorID,
+			"owner_id":  safeAccountID(page.OwnerID),
+			"author_id": safeAccountID(page.AuthorID),
 		},
 		ContentHash:       strPtr(hashText(page.Body.Storage.Value)),
 		DocumentUpdatedAt: strPtr(page.Version.CreatedAt),
+		DocumentClass:     strPtr(classifyDocument(page, headings)),
+		Ancestors:         documentAncestors(page),
+		SpaceKey:          strPtr(spaceKey),
+		VersionAuthorID:   strPtr(safeAccountID(page.Version.AuthorID)),
 	}
 }
 

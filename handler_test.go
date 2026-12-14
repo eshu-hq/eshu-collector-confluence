@@ -5,11 +5,12 @@ package confluence
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
-	sdk "github.com/eshu-hq/eshu/sdk/go/collector"
+	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
 func requestFor(site *fakeSite) Request {
@@ -36,8 +37,8 @@ func TestHandleServesAClaimEndToEnd(t *testing.T) {
 		t.Fatalf("State = %q, want complete", handled.Result.State)
 	}
 	assertHostAccepts(t, handled.Result)
-	if handled.Requests["get_space/success"] != 1 || handled.Requests["fetch_page/success"] != 2 {
-		t.Errorf("requests = %v, want one space read and two page reads", handled.Requests)
+	if handled.Requests["get_space/success"] != 1 || handled.Requests["list_pages/success"] != 1 || handled.Requests["fetch_page/success"] != 0 {
+		t.Errorf("requests = %v, want one space read, one page listing, and no per-page detail reads (listed bodies are reused)", handled.Requests)
 	}
 	line, err := HealthLine(handled, 1500*time.Millisecond)
 	if err != nil {
@@ -72,7 +73,7 @@ func TestHandleReturnsATerminalResultForABadActivationConfig(t *testing.T) {
 	if handled.Result.State != sdk.ResultTerminal || failureClassOf(t, handled.Result) != FailureInvalidConfig {
 		t.Fatalf("state %q class %q, want terminal invalid-config", handled.Result.State, failureClassOf(t, handled.Result))
 	}
-	if handled.Result.Claim != request.Claim {
+	if !reflect.DeepEqual(handled.Result.Claim, request.Claim) {
 		t.Error("the failure result must echo the host claim")
 	}
 	if len(site.recorded()) != 0 {

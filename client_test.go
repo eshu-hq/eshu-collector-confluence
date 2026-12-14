@@ -239,7 +239,7 @@ func TestHTTPClientPageTreeCapCountsTheRoot(t *testing.T) {
 		site.addPage(child)
 	}
 	client := newTestClient(t, site, Credentials{BearerToken: canaryToken})
-	ids, truncated, err := client.ListPageTree(t.Context(), "1", 10, 3)
+	ids, _, truncated, err := client.ListPageTree(t.Context(), "1", 10, 3)
 	if err != nil || len(ids) != 3 || !truncated || ids[0] != "1" {
 		t.Fatalf("ListPageTree() = %v truncated=%v err=%v, want the root plus two descendants, truncated", ids, truncated, err)
 	}

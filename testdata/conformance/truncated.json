@@ -21,7 +21,7 @@
   "generation": {
     "id": "component-generation:abc",
     "observed_at": "2026-10-01T12:00:00Z",
-    "freshness_hint": "sha256:d207279bfa8e9fbee5252786795cfc6bbf3528236115d4ccc1979ed03df0cf26"
+    "freshness_hint": "sha256:8e733b6b21d5e8a7b3aa2d6bf1f90e4265ccfd2961f6796276e83f70eedce3cc"
   },
   "facts": [
     {
@@ -86,6 +86,7 @@
         },
         "canonical_uri": "https://confluence.example.invalid/wiki/spaces/ENG/pages/1001",
         "content_hash": "sha256:4ea5e148bc2c931dbf4b585619c11df58c3eb8c3975bef7b157fad12c81c8c07",
+        "document_class": "general",
         "document_id": "doc:confluence:1001",
         "document_type": "page",
         "document_updated_at": "2026-09-02T08:00:00.000Z",
@@ -99,26 +100,27 @@
           "space_id": "12345",
           "status": "current"
         },
+        "space_key": "ENG",
         "title": "Page 1"
       }
     },
     {
       "kind": "documentation_section",
       "schema_version": "1.1.0",
-      "stable_key": "c4b398334cf1832913947ddc54c356b1091c9bd952c1a014e7cb9803a527daa3",
+      "stable_key": "3cfe58805ba3a956a4357be93316660a47f1783d556c6b12f1fb399b6ad819d5",
       "source_confidence": "observed",
       "observed_at": "2026-10-01T12:00:00Z",
       "source_ref": {
         "source_system": "confluence",
         "scope_id": "doc-source:confluence:confluence.example.invalid:12345",
         "generation_id": "component-generation:abc",
-        "fact_key": "c4b398334cf1832913947ddc54c356b1091c9bd952c1a014e7cb9803a527daa3",
+        "fact_key": "3cfe58805ba3a956a4357be93316660a47f1783d556c6b12f1fb399b6ad819d5",
         "uri": "https://confluence.example.invalid/wiki/spaces/ENG/pages/1001",
         "record_id": "1001"
       },
       "payload": {
-        "content": "\u003cp\u003eBody 1\u003c/p\u003e",
-        "content_format": "storage",
+        "content": "Body 1",
+        "content_format": "text",
         "document_id": "doc:confluence:1001",
         "excerpt_hash": "sha256:f52748fc8a9dfb6adc2dbe7e5a4171a89dbadfda31bd4b786a2dec9c81700ba8",
         "heading_text": "Page 1",
@@ -127,13 +129,13 @@
         ],
         "revision_id": "1",
         "section_anchor": "body",
-        "section_id": "body",
+        "section_id": "s1",
         "source_end_ref": "storage:body",
         "source_metadata": {
           "source_format": "storage"
         },
         "source_start_ref": "storage:body",
-        "text_hash": "sha256:4ea5e148bc2c931dbf4b585619c11df58c3eb8c3975bef7b157fad12c81c8c07"
+        "text_hash": "sha256:f52748fc8a9dfb6adc2dbe7e5a4171a89dbadfda31bd4b786a2dec9c81700ba8"
       }
     },
     {
@@ -159,6 +161,7 @@
         },
         "canonical_uri": "https://confluence.example.invalid/wiki/spaces/ENG/pages/1002",
         "content_hash": "sha256:965d97562f494f57de2dabccb625fcc1ce646f04e6cc32688148d5245c0100fb",
+        "document_class": "general",
         "document_id": "doc:confluence:1002",
         "document_type": "page",
         "document_updated_at": "2026-09-03T08:00:00.000Z",
@@ -172,26 +175,27 @@
           "space_id": "12345",
           "status": "current"
         },
+        "space_key": "ENG",
         "title": "Page 2"
       }
     },
     {
       "kind": "documentation_section",
       "schema_version": "1.1.0",
-      "stable_key": "c010ca04886a5d87b7165197ed12ec2dc2772af13729e4681f62ccb9494fcf90",
+      "stable_key": "acbabf6def79f16db9b7357bcd8ba40df1f04925fd84a96b8accda086ff5d8b6",
       "source_confidence": "observed",
       "observed_at": "2026-10-01T12:00:00Z",
       "source_ref": {
         "source_system": "confluence",
         "scope_id": "doc-source:confluence:confluence.example.invalid:12345",
         "generation_id": "component-generation:abc",
-        "fact_key": "c010ca04886a5d87b7165197ed12ec2dc2772af13729e4681f62ccb9494fcf90",
+        "fact_key": "acbabf6def79f16db9b7357bcd8ba40df1f04925fd84a96b8accda086ff5d8b6",
         "uri": "https://confluence.example.invalid/wiki/spaces/ENG/pages/1002",
         "record_id": "1002"
       },
       "payload": {
-        "content": "\u003cp\u003eBody 2\u003c/p\u003e",
-        "content_format": "storage",
+        "content": "Body 2",
+        "content_format": "text",
         "document_id": "doc:confluence:1002",
         "excerpt_hash": "sha256:a110b1cee1c5c7a82d37c5d71c21ff0ce5f15990e51931f7a630d5203aa32d6e",
         "heading_text": "Page 2",
@@ -200,13 +204,13 @@
         ],
         "revision_id": "1",
         "section_anchor": "body",
-        "section_id": "body",
+        "section_id": "s1",
         "source_end_ref": "storage:body",
         "source_metadata": {
           "source_format": "storage"
         },
         "source_start_ref": "storage:body",
-        "text_hash": "sha256:965d97562f494f57de2dabccb625fcc1ce646f04e6cc32688148d5245c0100fb"
+        "text_hash": "sha256:a110b1cee1c5c7a82d37c5d71c21ff0ce5f15990e51931f7a630d5203aa32d6e"
       }
     }
   ],

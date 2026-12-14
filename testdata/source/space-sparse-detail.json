@@ -22,7 +22,7 @@
     {
       "method": "GET",
       "path": "/wiki/api/v2/spaces/12345/pages",
-      "query": "body-format=storage&limit=100&status=current",
+      "query": "body-format=storage&include-labels=true&include-version=true&limit=100&status=current",
       "status": 200,
       "body": {
         "results": [
