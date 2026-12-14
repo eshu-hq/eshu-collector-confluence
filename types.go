@@ -5,24 +5,32 @@ package confluence
 
 // Space is the Confluence space metadata needed for documentation source facts.
 type Space struct {
-	ID   string `json:"id"`
-	Key  string `json:"key"`
-	Name string `json:"name"`
+	ID     string `json:"id"`
+	Key    string `json:"key"`
+	Name   string `json:"name"`
+	Status string `json:"status"`
 }
 
 // Page is the Confluence page metadata needed for documentation facts.
 type Page struct {
-	ID       string       `json:"id"`
-	Status   string       `json:"status"`
-	Title    string       `json:"title"`
-	SpaceID  string       `json:"spaceId"`
-	ParentID string       `json:"parentId"`
-	OwnerID  string       `json:"ownerId"`
-	AuthorID string       `json:"authorId"`
-	Version  PageVersion  `json:"version"`
-	Body     PageBody     `json:"body"`
-	Labels   labelResults `json:"labels"`
-	Links    Links        `json:"_links"`
+	ID        string         `json:"id"`
+	Status    string         `json:"status"`
+	Title     string         `json:"title"`
+	SpaceID   string         `json:"spaceId"`
+	ParentID  string         `json:"parentId"`
+	OwnerID   string         `json:"ownerId"`
+	AuthorID  string         `json:"authorId"`
+	Version   PageVersion    `json:"version"`
+	Body      PageBody       `json:"body"`
+	Labels    labelResults   `json:"labels"`
+	Ancestors []PageAncestor `json:"ancestors"`
+	Links     Links          `json:"_links"`
+}
+
+// PageAncestor is one entry of a page's provider-reported ancestor chain,
+// ordered from the root ancestor to the direct parent.
+type PageAncestor struct {
+	ID string `json:"id"`
 }
 
 // PageVersion is the Confluence page version object.

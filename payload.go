@@ -7,8 +7,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/eshu-hq/eshu/sdk/go/factschema"
-	documentationv1 "github.com/eshu-hq/eshu/sdk/go/factschema/documentation/v1"
+	"github.com/eshu-hq/eshu-sdk/factschema"
+	documentationv1 "github.com/eshu-hq/eshu-sdk/factschema/documentation/v1"
 )
 
 // Source ACL vocabulary, matching the bounded source_acl_state values the

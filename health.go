@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"time"
 
-	sdk "github.com/eshu-hq/eshu/sdk/go/collector"
+	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
 // Health is a debug summary of one served claim, written as one JSON line on

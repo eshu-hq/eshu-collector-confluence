@@ -1,5 +1,5 @@
 {
-  "description": "The detail response is empty apart from the id: every missing field is filled from the list entry.",
+  "description": "The detail response carries only the body and id: every other field (title, version, owner, parent, links) is filled from the lightweight list entry, which never carries a body or labels in API v2.",
   "mode": "space",
   "config": {
     "base_url": "https://confluence.example.invalid/wiki",
@@ -22,7 +22,7 @@
     {
       "method": "GET",
       "path": "/wiki/api/v2/spaces/12345/pages",
-      "query": "body-format=storage&limit=100&status=current",
+      "query": "limit=100&status=current",
       "status": 200,
       "body": {
         "results": [
@@ -38,12 +38,6 @@
               "number": 5,
               "createdAt": "2026-09-01T00:00:00.000Z",
               "authorId": "u-401"
-            },
-            "body": {
-              "storage": {
-                "value": "<p>listed body <a href=\"https://docs.example.invalid/listed\">l</a></p>",
-                "representation": "storage"
-              }
             },
             "_links": {
               "webui": "/spaces/ENG/pages/4001",
@@ -63,7 +57,7 @@
         "id": "4001",
         "body": {
           "storage": {
-            "value": "",
+            "value": "<p>listed body <a href=\"https://docs.example.invalid/listed\">l</a></p>",
             "representation": "storage"
           }
         }

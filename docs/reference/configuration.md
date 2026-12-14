@@ -20,19 +20,37 @@ user; the example uses reserved `.invalid` names on purpose.
 | `config` key | What it does |
 | --- | --- |
 | `source.base_url` | Confluence web address, for example `https://confluence.example.invalid/wiki` |
-| `source.space_id` or `source.root_page_id` | Read one whole space, or one page tree from a root page. Exactly one is required |
+| `source.space_id` or `source.root_page_id` | Read one whole space, or one page tree from a root page. Exactly one is required, unless discovery is on |
+| `source.discover_spaces` | Optional. `true` lists every visible space (`GET /api/v2/spaces`) and syncs the selected ones. Cannot combine with `root_page_id`; an explicit `space_id` is also synced |
+| `source.space_allowlist` / `source.space_denylist` | Optional discovery filters. Entries match a space by id or by key (keys case-insensitively). Empty allowlist means every discovered space |
 | `source.space_key` | Optional label used in page-tree mode |
 | `source.page_limit` | Pages per request, 1 to 250 |
 | `source.max_total_pages` | Most pages in one walk; hitting the cap is reported as `partial` |
 | `credentials.*_env` | Names of environment variables that hold the login, see below |
-| `attestation.allow_empty_successor` | Leave it `false`; `true` is refused for now (see the limits in how it works) |
+| `attestation.allow_empty_successor` | Attest that an empty successor generation is legitimate. `true` stamps `trusted_deletion` on the result generation, but only when the result is `complete`; partial and truncated results never stamp it |
 | `limits.*` | Time and size caps for one claim, see below |
 
 For identity, set `host.scope.id` to the ID the built-in collector
 used: `doc-source:confluence:<lower-case host>:<space id>`. In
 page-tree mode it carries the space ID of the first page read. Get
 that right and stored documentation continues under the same identity
-after you switch.
+after you switch. In discovery mode the `documentation_source`
+external id is `site:<lower-case host>` instead of any one space id, so
+adding or archiving a space never changes the source identity, and a
+sweep that selects no spaces still validates. A space the credential
+cannot read is skipped and reported `partial`; the remaining spaces
+still sync.
+
+## Every claim is a full snapshot
+
+There is no `updated_since` setting. The host commits every result as
+a full snapshot generation, so filtering pages by an update window
+would either refuse the shrunken successor or silently delete
+unchanged documents. Instead, every claim emits the complete current
+page set, and core skips a no-op sync when the result's
+`freshness_hint` matches the active generation. Windowed incremental
+sync is deferred until the SDK exposes the previous generation's
+freshness hint on the claim (`Claim.PreviousFreshnessHint`).
 
 ## How credentials work
 
@@ -62,7 +80,8 @@ mid-write. For any space that takes over a minute to read, set the
 worker lease to at least 5 minutes.
 
 Other caps under `config.limits` are `fetch_concurrency` (page reads
-at once, 1 to 16), `max_page_bytes` (a larger page is skipped and the
+at once, 1 to 16), `max_cursor_pages` (paginated fetches per cursor
+walk before the walk stops and reports truncation), `max_page_bytes` (a larger page is skipped and the
 snapshot is `partial`), `max_result_bytes` (the whole result), and
 `max_response_bytes` (one response). The host reads at most
 `process.stdout_limit_bytes` per claim (4 MiB by default), so raise it
@@ -72,13 +91,12 @@ don't fit are left out whole, never cut in half.
 ## Pins, exactly as the build has them
 
 Straight from `go.mod`, so please don't substitute another SDK line.
-Both SDK modules are `github.com/eshu-hq/eshu/sdk/go/*` at `v0.2.0`,
-which means they come from the Eshu core repo, not from `eshu-sdk`.
+Both SDK modules are the standalone `github.com/eshu-hq/eshu-sdk` modules.
 
 | Module | Version |
 | --- | --- |
-| Go | `1.26.10` |
-| `github.com/eshu-hq/eshu/sdk/go/collector` | `v0.2.0` |
-| `github.com/eshu-hq/eshu/sdk/go/factschema` | `v0.2.0` |
+| Go | `1.26.12` |
+| `github.com/eshu-hq/eshu-sdk/collector` | `v0.2.0-rc.4` |
+| `github.com/eshu-hq/eshu-sdk/factschema` | `v0.1.0-rc.25` |
 | `golang.org/x/net` | `v0.62.0` |
 | `gopkg.in/yaml.v3` | `v3.0.1` |

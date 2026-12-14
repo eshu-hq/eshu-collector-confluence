@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	sdk "github.com/eshu-hq/eshu/sdk/go/collector"
+	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
 // canaryToken is a fake credential that must never appear in any output.
@@ -28,6 +28,7 @@ type fakeSite struct {
 
 	mu       sync.Mutex
 	space    Space
+	spaces   []Space         // extra spaces served by ListSpaces, beyond space
 	pages    map[string]Page // by id
 	order    []string        // listing order
 	children map[string][]string
@@ -59,6 +60,14 @@ func newFakeSite(t *testing.T) *fakeSite {
 }
 
 func (s *fakeSite) baseURL() string { return s.server.URL + "/wiki" }
+
+// addSpace registers an extra space for ListSpaces discovery tests. Its pages
+// are added with SpaceID set to the extra space's id.
+func (s *fakeSite) addSpace(space Space) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.spaces = append(s.spaces, space)
+}
 
 func (s *fakeSite) addPage(page Page) {
 	s.mu.Lock()
@@ -108,10 +117,14 @@ func (s *fakeSite) serve(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.Method != http.MethodGet:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+	case path == "/api/v2/spaces":
+		s.listSpaces(w, r)
 	case path == "/api/v2/spaces/"+s.space.ID:
 		writeJSON(w, s.space)
-	case path == "/api/v2/spaces/"+s.space.ID+"/pages":
+	case strings.HasPrefix(path, "/api/v2/spaces/") && strings.HasSuffix(path, "/pages"):
 		s.listPages(w, r)
+	case strings.HasPrefix(path, "/api/v2/spaces/"):
+		s.getSpace(w, strings.TrimPrefix(path, "/api/v2/spaces/"))
 	case strings.HasPrefix(path, "/api/v2/pages/") && strings.HasSuffix(path, "/descendants"):
 		s.listDescendants(w, r, strings.TrimSuffix(strings.TrimPrefix(path, "/api/v2/pages/"), "/descendants"))
 	case strings.HasPrefix(path, "/api/v2/pages/"):
@@ -121,28 +134,64 @@ func (s *fakeSite) serve(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (s *fakeSite) listSpaces(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	spaces := append([]Space{s.space}, s.spaces...)
+	writeJSON(w, map[string]any{"results": spaces, "_links": map[string]string{}})
+}
+
+func (s *fakeSite) getSpace(w http.ResponseWriter, id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if id == s.space.ID {
+		writeJSON(w, s.space)
+		return
+	}
+	for _, space := range s.spaces {
+		if space.ID == id {
+			writeJSON(w, space)
+			return
+		}
+	}
+	http.NotFound(w, nil)
+}
+
 func (s *fakeSite) listPages(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// The space id is the path segment after /api/v2/spaces/.
+	trimmed := strings.TrimPrefix(r.URL.Path, "/wiki/api/v2/spaces/")
+	spaceID := strings.SplitN(trimmed, "/", 2)[0]
+	var ids []string
+	for _, id := range s.order {
+		if s.pages[id].SpaceID == spaceID {
+			ids = append(ids, id)
+		}
+	}
+	// The real v2 bulk listing returns lightweight metadata only: no body
+	// (no body-format is requested) and never labels, so only a GetPage can
+	// supply them. Simulate PageBulk exactly that way.
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	if limit <= 0 {
 		limit = 100
 	}
 	start, _ := strconv.Atoi(r.URL.Query().Get("cursor"))
 	end := start + limit
-	if end > len(s.order) {
-		end = len(s.order)
+	if end > len(ids) {
+		end = len(ids)
 	}
 	results := make([]Page, 0, end-start)
-	for _, id := range s.order[start:end] {
+	for _, id := range ids[start:end] {
 		listed := s.pages[id]
+		listed.Body = PageBody{}
 		listed.Labels = labelResults{}
 		results = append(results, listed)
 	}
 	response := map[string]any{"results": results, "_links": map[string]string{}}
-	if end < len(s.order) {
+	if end < len(ids) {
 		response["_links"] = map[string]string{
-			"next": fmt.Sprintf("/wiki/api/v2/spaces/%s/pages?cursor=%d&limit=%d", s.space.ID, end, limit),
+			"next": fmt.Sprintf("/wiki/api/v2/spaces/%s/pages?cursor=%d&limit=%d", spaceID, end, limit),
 		}
 	}
 	writeJSON(w, response)
@@ -170,12 +219,13 @@ func (s *fakeSite) listDescendants(w http.ResponseWriter, r *http.Request, root 
 		end = len(all)
 	}
 	type descendant struct {
-		ID   string `json:"id"`
-		Type string `json:"type"`
+		ID     string `json:"id"`
+		Type   string `json:"type"`
+		Status string `json:"status"`
 	}
 	results := []descendant{}
 	for _, id := range all[start:end] {
-		results = append(results, descendant{ID: id, Type: "page"})
+		results = append(results, descendant{ID: id, Type: "page", Status: s.pages[id].Status})
 	}
 	links := map[string]string{}
 	if end < len(all) {

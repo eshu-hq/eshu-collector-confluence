@@ -10,8 +10,8 @@
 # whatever the builder is (the check directive above allows the constant
 # platform on purpose): the build stage runs natively and cross-compiles, and
 # the final stage is pinned to amd64 (both base digests are multi-arch indexes).
-# Base digests resolved 2026-11-13; re-pin both when bumping either base.
-FROM --platform=$BUILDPLATFORM golang:1.26.11-alpine@sha256:ae52b5bc6ed045a9ed26ab03dc19327a802a9cc9aa8b27ed57f5c6b60579b0bb AS build
+# Base digests resolved 2026-12-14; re-pin both when bumping either base.
+FROM --platform=$BUILDPLATFORM golang:1.26.12-alpine@sha256:e48d0fb2a2d1aa6959b08cc4424ac6ec0f166af3812b6beec13b56dfc401c674 AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

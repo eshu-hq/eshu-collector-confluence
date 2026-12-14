@@ -21,7 +21,7 @@
   "generation": {
     "id": "component-generation:abc",
     "observed_at": "2026-10-01T12:00:00Z",
-    "freshness_hint": "sha256:af2bc7469d0e4dec6f450106f048e7625dcf9475fa1952702fcd1a62f8b3eaff"
+    "freshness_hint": "sha256:a1b0f5103f02128a93f06b3dbfb802a7b862fce3399390b1889e6c31105e9b04"
   },
   "facts": [
     {

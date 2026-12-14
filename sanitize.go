@@ -29,6 +29,21 @@ func cleanText(value string) string {
 	return strings.ReplaceAll(value, "\x00", "")
 }
 
+// emailPattern matches an email-like token in plain text.
+var emailPattern = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}`)
+
+// redactPlainText scrubs emitted plain text: URLs have their credential
+// query parameters stripped (the same rule as link targets) and email-like
+// tokens are replaced with a marker, so a page that quotes a token-bearing
+// URL or a personal address in its prose does not leak either into facts.
+// Ordinary prose is unchanged.
+func redactPlainText(text string) string {
+	text = urlInText.ReplaceAllStringFunc(text, func(raw string) string {
+		return sanitizeTargetURI(trimURLPunctuation(raw))
+	})
+	return emailPattern.ReplaceAllString(text, "[redacted-email]")
+}
+
 // safeSourceURI returns raw when it is a credential-free http(s) URI with a
 // host, and the empty string otherwise. A source reference with userinfo, a
 // sensitive-looking query key, a control character, a non-http scheme, or a

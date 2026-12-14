@@ -29,8 +29,14 @@ process:
 config:
   source:
     base_url: https://confluence.example.invalid/wiki
-    # Exactly one of space_id and root_page_id.
+    # Exactly one of space_id and root_page_id, unless discover_spaces is on.
     space_id: "12345"
+    # discover_spaces: true        # optional: list all spaces and sync the selected ones
+    # space_allowlist: ["ENG"]     # optional discovery filter by space id or key
+    # space_denylist: ["ARCHIVED"] # optional discovery exclusion by space id or key
+    # No updated_since window: every claim emits the complete current page
+    # set as a full snapshot, and core skips a no-op sync by freshness_hint.
+    # Windowed sync is deferred pending SDK Claim.PreviousFreshnessHint.
     # root_page_id: "67890"
     # space_key: ENG            # optional label for page-tree mode
     page_limit: 100             # per-request page size, 1..250
@@ -42,9 +48,10 @@ config:
     api_token_env: ESHU_CONFLUENCE_API_TOKEN
     # bearer_token_env: ESHU_CONFLUENCE_BEARER_TOKEN
   attestation:
-    # Maps ESHU_CONFLUENCE_ALLOW_EMPTY_SUCCESSOR. true is refused with the
-    # terminal failure class unsupported_option until a collector SDK release
-    # carries Generation.TrustedDeletion (README, Known gaps). Leave it false.
+    # Maps ESHU_CONFLUENCE_ALLOW_EMPTY_SUCCESSOR. true stamps
+    # generation.trusted_deletion on complete results only (partial and
+    # truncated results never stamp it): the empty successor is attested
+    # legitimate. Leave it false unless the space was emptied on purpose.
     allow_empty_successor: false
   limits:
     # Upper bound for one claim. The host kills the process at the claim's
@@ -59,3 +66,4 @@ config:
     max_page_bytes: 1048576     # a larger page is skipped and the snapshot is partial
     max_result_bytes: 30000000  # keep below process.stdout_limit_bytes
     max_response_bytes: 16777216
+    # max_cursor_pages: 200        # paginated fetches per cursor walk before truncation is reported

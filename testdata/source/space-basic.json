@@ -22,7 +22,7 @@
     {
       "method": "GET",
       "path": "/wiki/api/v2/spaces/12345/pages",
-      "query": "body-format=storage&limit=2&status=current",
+      "query": "limit=2&status=current",
       "status": 200,
       "body": {
         "results": [
@@ -38,12 +38,6 @@
               "number": 3,
               "createdAt": "2026-09-10T08:00:00.000Z",
               "authorId": "u-101"
-            },
-            "body": {
-              "storage": {
-                "value": "<h1>Platform Runbook</h1><p>Start with the <a href=\"https://docs.example.invalid/platform/overview\">platform overview</a>, then read <ac:link><ri:page ri:content-id=\"1002\"/><ac:plain-text-link-body><![CDATA[On-call Guide]]></ac:plain-text-link-body></ac:link>.</p><p>Design notes live in <ac:link><ri:page ri:content-title=\"Design Notes\"/></ac:link> and the diagram is <ac:link><ri:attachment ri:filename=\"topology.png\"/></ac:link>.</p><ul><li><ac:link><ri:url ri:value=\"https://status.example.invalid/board\"/><ac:plain-text-link-body>status board</ac:plain-text-link-body></ac:link></li><li><a href=\"mailto:oncall@example.invalid\">page the on-call</a></li></ul>",
-                "representation": "storage"
-              }
             },
             "_links": {
               "webui": "/spaces/ENG/pages/1001",
@@ -62,12 +56,6 @@
               "number": 1,
               "createdAt": "2026-09-12T09:30:00.000Z",
               "authorId": "u-102"
-            },
-            "body": {
-              "storage": {
-                "value": "<p>Escalate via <a href=\"https://docs.example.invalid/escalation\">escalation</a> or <a href=\"https://docs.example.invalid/escalation\">escalation again</a>.</p>",
-                "representation": "storage"
-              }
             },
             "_links": {
               "webui": "/spaces/ENG/pages/1002",
@@ -90,7 +78,7 @@
           {
             "id": "1003",
             "status": "current",
-            "title": "Unicode — Notes ☃",
+            "title": "Unicode \u2014 Notes \u2603",
             "spaceId": "12345",
             "parentId": "1001",
             "ownerId": "u-103",
@@ -99,12 +87,6 @@
               "number": 7,
               "createdAt": "2026-09-14T10:15:30.123Z",
               "authorId": ""
-            },
-            "body": {
-              "storage": {
-                "value": "<p>Café &amp; crème &lt;tag&gt; &nbsp;done</p>",
-                "representation": "storage"
-              }
             },
             "_links": {
               "webui": "/spaces/ENG/pages/1003",
@@ -196,7 +178,7 @@
       "body": {
         "id": "1003",
         "status": "current",
-        "title": "Unicode — Notes ☃",
+        "title": "Unicode \u2014 Notes \u2603",
         "spaceId": "12345",
         "parentId": "1001",
         "ownerId": "u-103",
@@ -208,7 +190,7 @@
         },
         "body": {
           "storage": {
-            "value": "<p>Café &amp; crème &lt;tag&gt; &nbsp;done</p>",
+            "value": "<p>Caf\u00e9 &amp; cr\u00e8me &lt;tag&gt; &nbsp;done</p>",
             "representation": "storage"
           }
         },

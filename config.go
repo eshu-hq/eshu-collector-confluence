@@ -48,6 +48,21 @@ type Config struct {
 	RootPageID string
 	// SpaceKey is an optional label for page-tree mode.
 	SpaceKey string
+	// DiscoverSpaces selects multi-space discovery: ListSpaces results are
+	// filtered by SpaceAllowlist/SpaceDenylist and every selected space is
+	// synced. It may combine with an explicit SpaceID (also synced); it cannot
+	// combine with RootPageID. False keeps the single-scope behavior.
+	DiscoverSpaces bool
+	// SpaceAllowlist optionally restricts discovery to these space ids or
+	// keys; empty means every discovered space.
+	SpaceAllowlist []string
+	// SpaceDenylist excludes these space ids or keys from discovery.
+	SpaceDenylist []string
+	// AllowEmptySuccessor is the attestation.allow_empty_successor option:
+	// the operator attests an empty successor generation is legitimate. It is
+	// carried onto the result generation as TrustedDeletion, and only on a
+	// complete result; partial and truncated results never stamp it.
+	AllowEmptySuccessor bool
 	// PageLimit is the per-request page size.
 	PageLimit int
 	// MaxTotalPages caps pages assembled across one cursor walk.
@@ -64,6 +79,8 @@ type Config struct {
 	MaxResultBytes int
 	// MaxResponseBytes caps one provider response body.
 	MaxResponseBytes int64
+	// MaxCursorPages bounds paginated fetches in one cursor walk.
+	MaxCursorPages int
 }
 
 // Credentials are the resolved Confluence read-only credentials. Bearer wins
@@ -110,7 +127,7 @@ func ParseConfig(raw map[string]any, getenv func(string) string) (Config, error)
 	if err != nil {
 		return Config{}, err
 	}
-	if err := onlyKeys("source", source, "base_url", "space_id", "root_page_id", "space_key", "page_limit", "max_total_pages"); err != nil {
+	if err := onlyKeys("source", source, "base_url", "space_id", "root_page_id", "space_key", "page_limit", "max_total_pages", "discover_spaces", "space_allowlist", "space_denylist"); err != nil {
 		return Config{}, err
 	}
 	cfg := Config{
@@ -121,6 +138,7 @@ func ParseConfig(raw map[string]any, getenv func(string) string) (Config, error)
 		MaxPageBytes:     defaultMaxPageBytes,
 		MaxResultBytes:   defaultMaxResultBytes,
 		MaxResponseBytes: defaultMaxResponseBytes,
+		MaxCursorPages:   maxCursorPages,
 	}
 	if err := parseSource(&cfg, source); err != nil {
 		return Config{}, err
@@ -128,7 +146,7 @@ func ParseConfig(raw map[string]any, getenv func(string) string) (Config, error)
 	if err := parseLimits(&cfg, raw); err != nil {
 		return Config{}, err
 	}
-	if err := parseAttestation(raw); err != nil {
+	if err := parseAttestation(&cfg, raw); err != nil {
 		return Config{}, err
 	}
 	return cfg, resolveCredentials(&cfg, raw, getenv)
@@ -166,11 +184,16 @@ func parseSource(cfg *Config, source map[string]any) error {
 	cfg.SpaceID = strings.TrimSpace(cfg.SpaceID)
 	cfg.RootPageID = strings.TrimSpace(cfg.RootPageID)
 	cfg.SpaceKey = strings.TrimSpace(cfg.SpaceKey)
+	if err := parseDiscoverSpaces(cfg, source); err != nil {
+		return err
+	}
 	switch {
-	case cfg.SpaceID == "" && cfg.RootPageID == "":
-		return invalid("source.space_id or source.root_page_id is required")
 	case cfg.SpaceID != "" && cfg.RootPageID != "":
 		return invalid("configure only one of source.space_id or source.root_page_id")
+	case cfg.DiscoverSpaces && cfg.RootPageID != "":
+		return invalid("source.discover_spaces cannot be combined with source.root_page_id")
+	case cfg.SpaceID == "" && cfg.RootPageID == "" && !cfg.DiscoverSpaces:
+		return invalid("source.space_id or source.root_page_id is required")
 	}
 	if err := positiveInt(source, "source", "page_limit", maxPageLimit, &cfg.PageLimit); err != nil {
 		return err
@@ -183,7 +206,7 @@ func parseLimits(cfg *Config, raw map[string]any) error {
 	if err != nil {
 		return err
 	}
-	if err := onlyKeys("limits", limits, "claim_timeout_seconds", "fetch_concurrency", "max_page_bytes", "max_result_bytes", "max_response_bytes"); err != nil {
+	if err := onlyKeys("limits", limits, "claim_timeout_seconds", "fetch_concurrency", "max_page_bytes", "max_result_bytes", "max_response_bytes", "max_cursor_pages"); err != nil {
 		return err
 	}
 	seconds := int(cfg.ClaimTimeout / time.Second)
@@ -205,20 +228,16 @@ func parseLimits(cfg *Config, raw map[string]any) error {
 		return err
 	}
 	cfg.MaxResponseBytes = int64(responseBytes)
-	return nil
+	return positiveInt(limits, "limits", "max_cursor_pages", 1<<20, &cfg.MaxCursorPages)
 }
 
-// parseAttestation reads attestation.allow_empty_successor. The in-tree
-// option attests that an empty or sharply shrunken successor generation is
-// legitimate, which the host receives as generation.trusted_deletion. The
-// published collector SDK (v0.2.0) has no such field, and this collector does
-// not marshal unpublished wire fields, so true fails closed with a terminal
-// unsupported_option instead of being ignored. Absent and false behave the
+// parseAttestation reads attestation.allow_empty_successor. The option
+// attests that an empty or sharply shrunken successor generation is
+// legitimate; the collector SDK (v0.2.0-rc.4+) carries it as
+// Generation.TrustedDeletion, and Collect stamps it onto the result
+// generation only when the result is complete. Absent and false behave the
 // same: no attestation.
-//
-// Remove the refusal when a collector SDK release carries
-// Generation.TrustedDeletion and this module depends on it.
-func parseAttestation(raw map[string]any) error {
+func parseAttestation(cfg *Config, raw map[string]any) error {
 	attestation, err := section(raw, "attestation")
 	if err != nil {
 		return err
@@ -234,13 +253,7 @@ func parseAttestation(raw map[string]any) error {
 	if !ok {
 		return invalid("attestation.allow_empty_successor must be a boolean")
 	}
-	if allowed {
-		return configError{
-			class: FailureUnsupportedOption,
-			message: "attestation.allow_empty_successor is not supported: the published collector SDK " +
-				"has no generation.trusted_deletion field; remove the option until an SDK release carries it",
-		}
-	}
+	cfg.AllowEmptySuccessor = allowed
 	return nil
 }
 

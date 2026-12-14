@@ -1,10 +1,10 @@
 module github.com/eshu-hq/eshu-collector-confluence
 
-go 1.26.11
+go 1.26.12
 
 require (
-	github.com/eshu-hq/eshu/sdk/go/collector v0.2.0
-	github.com/eshu-hq/eshu/sdk/go/factschema v0.2.0
+	github.com/eshu-hq/eshu-sdk/collector v0.2.0-rc.4
+	github.com/eshu-hq/eshu-sdk/factschema v0.1.0-rc.25
 )
 
 require golang.org/x/net v0.62.0

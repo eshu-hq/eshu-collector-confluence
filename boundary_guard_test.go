@@ -61,7 +61,7 @@ func TestImportBoundaryGuardAcceptsAllowedImportsAndSkipsTopLevelFixtures(t *tes
 
 	root := writeTree(t, map[string]string{
 		"ok.go": "package x\n\nimport (\n\t\"fmt\"\n\t_ \"example.invalid/collector/internal/httpx\"\n" +
-			"\t_ \"github.com/eshu-hq/eshu/sdk/go/collector\"\n\t_ \"gopkg.in/yaml.v3\"\n)\n",
+			"\t_ \"github.com/eshu-hq/eshu-sdk/collector\"\n\t_ \"gopkg.in/yaml.v3\"\n)\n",
 		"testdata/fixture.go": badImportSource,
 	})
 	violations, err := importViolations(root, boundaryAllowedPrefixes("example.invalid/collector"))
@@ -81,7 +81,7 @@ func TestGoModGuardRejectsCoreRequiresAndReplaces(t *testing.T) {
 		want  int
 	}{
 		"clean": {
-			goMod: "module m\n\nrequire (\n\tgithub.com/eshu-hq/eshu/sdk/go/collector v0.2.0\n\tgopkg.in/yaml.v3 v3.0.1 // indirect\n)\n",
+			goMod: "module m\n\nrequire (\n\tgithub.com/eshu-hq/eshu-sdk/collector v0.2.0\n\tgopkg.in/yaml.v3 v3.0.1 // indirect\n)\n",
 			want:  0,
 		},
 		"core module in a block": {
@@ -97,7 +97,7 @@ func TestGoModGuardRejectsCoreRequiresAndReplaces(t *testing.T) {
 			want:  1,
 		},
 		"replace to a local checkout": {
-			goMod: "module m\n\nreplace github.com/eshu-hq/eshu/sdk/go/collector => ../eshu/sdk/go/collector\n",
+			goMod: "module m\n\nreplace github.com/eshu-hq/eshu-sdk/collector => ../eshu/sdk/go/collector\n",
 			want:  1,
 		},
 		"replace in a block": {
@@ -105,7 +105,7 @@ func TestGoModGuardRejectsCoreRequiresAndReplaces(t *testing.T) {
 			want:  1,
 		},
 		"sdk path that merely looks similar": {
-			goMod: "module m\n\nrequire github.com/eshu-hq/eshu/sdk/go/factschema v0.2.0\n",
+			goMod: "module m\n\nrequire github.com/eshu-hq/eshu-sdk/factschema v0.2.0\n",
 			want:  0,
 		},
 	}

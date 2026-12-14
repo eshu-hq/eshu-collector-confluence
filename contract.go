@@ -4,7 +4,7 @@
 package confluence
 
 import (
-	sdk "github.com/eshu-hq/eshu/sdk/go/collector"
+	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
 const (
@@ -20,7 +20,7 @@ const (
 	// stores a fresh generation instead of being skipped as a duplicate of the
 	// previous one. Bump it whenever the emitted facts change for the same
 	// Confluence content.
-	ExtractorVersion = "1"
+	ExtractorVersion = "2"
 )
 
 // Documentation fact kinds and schema versions this collector emits. The
@@ -87,7 +87,8 @@ const (
 	// FailureDeadline marks a claim whose deadline passed before completion.
 	FailureDeadline = "claim-deadline-exceeded"
 	// FailureUnsupportedOption marks an activation option the published SDK
-	// cannot carry yet, so the collector refuses it instead of ignoring it.
+	// cannot carry. Retained for host compatibility; no current option
+	// refuses with it (the empty-successor attestation is SDK-carried).
 	FailureUnsupportedOption = "unsupported_option"
 	// FailureInvalidClaim marks a claim the collector cannot serve.
 	FailureInvalidClaim = "invalid-claim"
