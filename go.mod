@@ -7,6 +7,6 @@ require (
 	github.com/eshu-hq/eshu-sdk/factschema v0.1.0-rc.25
 )
 
-require golang.org/x/net v0.62.0
+require golang.org/x/net v0.65.0
 
 require gopkg.in/yaml.v3 v3.0.1
