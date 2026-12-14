@@ -21,7 +21,7 @@
   "generation": {
     "id": "component-generation:abc",
     "observed_at": "2026-10-01T12:00:00Z",
-    "freshness_hint": "sha256:fa38897086c02643443098bff797a61866c5286c45adbee6c32b06df83fe2784"
+    "freshness_hint": "sha256:646e9d5098a1912cd9b532bb703641de0cef85de826285339d4a103235335be1"
   },
   "facts": [
     {
@@ -118,22 +118,22 @@
     {
       "kind": "documentation_section",
       "schema_version": "1.1.0",
-      "stable_key": "114b55583788a3b8a5b1da0cabc36dbf2e3a1f840576d2b86fff249ada4aabed",
+      "stable_key": "891cbcd328034ac45fb244fa3e122647f1aed6a14c19796260954ee2dddcc941",
       "source_confidence": "observed",
       "observed_at": "2026-10-01T12:00:00Z",
       "source_ref": {
         "source_system": "confluence",
         "scope_id": "doc-source:confluence:confluence.example.invalid:12345",
         "generation_id": "component-generation:abc",
-        "fact_key": "114b55583788a3b8a5b1da0cabc36dbf2e3a1f840576d2b86fff249ada4aabed",
+        "fact_key": "891cbcd328034ac45fb244fa3e122647f1aed6a14c19796260954ee2dddcc941",
         "uri": "https://confluence.example.invalid/wiki/spaces/ENG/pages/1001",
         "record_id": "1001"
       },
       "payload": {
-        "content": "Start with the platform overview , then read . Design notes live in and the diagram is . status board page the on-call",
+        "content": "Start with the platform overview , then read On-call Guide . Design notes live in and the diagram is . status board page the on-call",
         "content_format": "text",
         "document_id": "doc:confluence:1001",
-        "excerpt_hash": "sha256:e3fcb4dd0ceedeee2e6da672ec3a97385615209b8e669bcde37d9038e48a05ae",
+        "excerpt_hash": "sha256:ec8e5023f0478f4904af6f75a8bc04cb3d8262e5c27deb86596e1e5b1e005739",
         "heading_level": 1,
         "heading_text": "Platform Runbook",
         "ordinal_path": [
@@ -147,7 +147,7 @@
           "source_format": "storage"
         },
         "source_start_ref": "storage:platform-runbook",
-        "text_hash": "sha256:e3fcb4dd0ceedeee2e6da672ec3a97385615209b8e669bcde37d9038e48a05ae"
+        "text_hash": "sha256:ec8e5023f0478f4904af6f75a8bc04cb3d8262e5c27deb86596e1e5b1e005739"
       }
     },
     {
@@ -190,7 +190,8 @@
         "record_id": "1001"
       },
       "payload": {
-        "anchor_text_hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "anchor_text": "On-call Guide",
+        "anchor_text_hash": "sha256:49f52b9ddbacba7bd2998107946c35e63c7d2f2a8960f15751539dd2de0f5901",
         "document_id": "doc:confluence:1001",
         "link_id": "link:2",
         "revision_id": "3",
@@ -270,31 +271,6 @@
         "section_id": "s1",
         "target_kind": "external_uri",
         "target_uri": "https://status.example.invalid/board"
-      }
-    },
-    {
-      "kind": "documentation_link",
-      "schema_version": "1.0.0",
-      "stable_key": "73bfed3dba3906e3f13e675b646ad8504bc54e9fbf22a3f6a01c11a719452769",
-      "source_confidence": "observed",
-      "observed_at": "2026-10-01T12:00:00Z",
-      "source_ref": {
-        "source_system": "confluence",
-        "scope_id": "doc-source:confluence:confluence.example.invalid:12345",
-        "generation_id": "component-generation:abc",
-        "fact_key": "73bfed3dba3906e3f13e675b646ad8504bc54e9fbf22a3f6a01c11a719452769",
-        "uri": "https://confluence.example.invalid/wiki/spaces/ENG/pages/1001",
-        "record_id": "1001"
-      },
-      "payload": {
-        "anchor_text": "page the on-call",
-        "anchor_text_hash": "sha256:e8ea23e98685bb293450372871396ccb2020e75b4ed9c38d6ecbebf7e30c342a",
-        "document_id": "doc:confluence:1001",
-        "link_id": "link:6",
-        "revision_id": "3",
-        "section_id": "s1",
-        "target_kind": "confluence_reference",
-        "target_uri": "mailto:oncall@example.invalid"
       }
     },
     {
@@ -525,7 +501,7 @@
   "statuses": [
     {
       "class": "complete",
-      "fact_count": 15
+      "fact_count": 14
     }
   ]
 }

@@ -22,7 +22,7 @@
     {
       "method": "GET",
       "path": "/wiki/api/v2/spaces/12345/pages",
-      "query": "body-format=storage&include-labels=true&include-version=true&limit=100&status=current",
+      "query": "limit=100&status=current",
       "status": 200,
       "body": {
         "results": [
@@ -38,12 +38,6 @@
               "number": 1,
               "createdAt": "2026-09-20T00:00:00.000Z",
               "authorId": ""
-            },
-            "body": {
-              "storage": {
-                "value": "<p>unclosed <b>bold <i>italic <a href=\"https://docs.example.invalid/x?a=1&amp;b=2\">link text with   spaces</a><a href=\"\">empty href</a><a>no href</a><ac:link><ri:page/></ac:link><ac:link><ri:attachment ri:filename=\"\"/></ac:link><ac:link><ri:page ri:content-id=\"77\"/></ac:link><a href=\"/relative/path\">relative</a>",
-                "representation": "storage"
-              }
             },
             "_links": {
               "webui": "",
@@ -63,12 +57,6 @@
               "createdAt": "2026-09-21T00:00:00.000Z",
               "authorId": ""
             },
-            "body": {
-              "storage": {
-                "value": "<p>relative</p>",
-                "representation": "storage"
-              }
-            },
             "_links": {
               "webui": "/spaces/ENG/pages/5002/Relative"
             }
@@ -85,12 +73,6 @@
               "number": 1,
               "createdAt": "2026-09-22T00:00:00.000Z",
               "authorId": ""
-            },
-            "body": {
-              "storage": {
-                "value": "<p>absolute</p>",
-                "representation": "storage"
-              }
             },
             "_links": {
               "webui": "https://wiki.example.invalid/display/ENG/Absolute",
@@ -109,12 +91,6 @@
               "number": 1,
               "createdAt": "2026-09-23T00:00:00.000Z",
               "authorId": ""
-            },
-            "body": {
-              "storage": {
-                "value": "",
-                "representation": "storage"
-              }
             },
             "_links": {
               "webui": "/spaces/ENG/pages/5004",

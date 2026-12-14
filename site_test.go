@@ -169,9 +169,9 @@ func (s *fakeSite) listPages(w http.ResponseWriter, r *http.Request) {
 			ids = append(ids, id)
 		}
 	}
-	// A request that does not ask for labels simulates the sparse listing:
-	// labels are stripped, so only a GetPage can supply them.
-	includeLabels := r.URL.Query().Get("include-labels") == "true"
+	// The real v2 bulk listing returns lightweight metadata only: no body
+	// (no body-format is requested) and never labels, so only a GetPage can
+	// supply them. Simulate PageBulk exactly that way.
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	if limit <= 0 {
 		limit = 100
@@ -184,9 +184,8 @@ func (s *fakeSite) listPages(w http.ResponseWriter, r *http.Request) {
 	results := make([]Page, 0, end-start)
 	for _, id := range ids[start:end] {
 		listed := s.pages[id]
-		if !includeLabels {
-			listed.Labels = labelResults{}
-		}
+		listed.Body = PageBody{}
+		listed.Labels = labelResults{}
 		results = append(results, listed)
 	}
 	response := map[string]any{"results": results, "_links": map[string]string{}}

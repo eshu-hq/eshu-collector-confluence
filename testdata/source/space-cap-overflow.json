@@ -22,7 +22,7 @@
     {
       "method": "GET",
       "path": "/wiki/api/v2/spaces/12345/pages",
-      "query": "body-format=storage&include-labels=true&include-version=true&limit=5&status=current",
+      "query": "limit=5&status=current",
       "status": 200,
       "body": {
         "results": [
@@ -38,12 +38,6 @@
               "number": 1,
               "createdAt": "2026-09-02T08:00:00.000Z",
               "authorId": ""
-            },
-            "body": {
-              "storage": {
-                "value": "<p>Body 1</p>",
-                "representation": "storage"
-              }
             },
             "_links": {
               "webui": "/spaces/ENG/pages/1001",
@@ -63,12 +57,6 @@
               "createdAt": "2026-09-03T08:00:00.000Z",
               "authorId": ""
             },
-            "body": {
-              "storage": {
-                "value": "<p>Body 2</p>",
-                "representation": "storage"
-              }
-            },
             "_links": {
               "webui": "/spaces/ENG/pages/1002",
               "base": "https://confluence.example.invalid/wiki"
@@ -86,12 +74,6 @@
               "number": 1,
               "createdAt": "2026-09-04T08:00:00.000Z",
               "authorId": ""
-            },
-            "body": {
-              "storage": {
-                "value": "<p>Body 3</p>",
-                "representation": "storage"
-              }
             },
             "_links": {
               "webui": "/spaces/ENG/pages/1003",

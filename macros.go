@@ -88,6 +88,7 @@ func macroLinks(node *html.Node) []extractedLink {
 // macro's plaintext (falling back to the key/JQL itself).
 func jiraMacroLinks(node *html.Node) []extractedLink {
 	if key := strings.TrimSpace(macroParameter(node, "key")); key != "" {
+		key = redactPlainText(key)
 		text := nodeText(node)
 		if text == "" {
 			text = key
@@ -98,6 +99,7 @@ func jiraMacroLinks(node *html.Node) []extractedLink {
 		}}
 	}
 	if jql := strings.TrimSpace(macroParameter(node, "jqlQuery")); jql != "" {
+		jql = redactPlainText(jql)
 		text := nodeText(node)
 		if text == "" {
 			text = jql
@@ -176,40 +178,49 @@ func pageResourceHref(resource *html.Node) string {
 	return ""
 }
 
-// sanitizeTargetURI strips credentials from a link target: userinfo is
-// dropped and sensitive query parameters (tokens, passwords, session ids,
-// signatures, and kin) are removed. A target with nothing to strip is
-// returned byte-identical, preserving opaque Confluence targets that carry
-// spaces in titles.
+// sanitizeTargetURI strips credentials from a link target, failing closed:
+// userinfo, the fragment (an `#access_token=...` carrier), path matrix
+// parameters, and sensitive query parameters (tokens, passwords, session ids,
+// signatures, and kin, whether `&`- or `;`-separated) are removed, as is any
+// parameter whose value nests a credentialed URL or an email address. A
+// target `url.Parse` rejects (for example a bad `%ZZ` escape next to planted
+// credentials) is dropped, never returned verbatim, and `mailto:` targets
+// are dropped whole so a personal address never lands in plaintext. A target
+// with nothing to strip is returned byte-identical, preserving opaque
+// Confluence targets that carry spaces in titles. Returning "" drops the
+// link at the caller.
 func sanitizeTargetURI(raw string) string {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
-		return trimmed
+		return ""
+	}
+	if strings.HasPrefix(strings.ToLower(trimmed), "mailto:") {
+		return ""
 	}
 	parsed, err := url.Parse(trimmed)
-	if err != nil || parsed.Scheme == "" {
-		return trimmed
+	if err != nil || parsed == nil {
+		return ""
 	}
-	if parsed.Host == "" && parsed.User == nil {
-		// Opaque target (confluence:page-title:...): only a query string can
-		// carry credentials, and opaque targets rarely have one; handle the
-		// query generically without re-encoding the opaque part.
-		return sanitizeOpaqueQuery(trimmed, parsed)
-	}
-	query := parsed.Query()
 	changed := false
+	if strings.Contains(trimmed, "#") {
+		parsed.Fragment, parsed.RawFragment = "", ""
+		changed = true
+	}
 	if parsed.User != nil {
 		parsed.User = nil
 		changed = true
 	}
-	for key := range query {
-		if isSensitiveQueryKey(key) {
-			query.Del(key)
+	if parsed.Host != "" {
+		if cleaned, pathChanged := scrubPathParams(parsed.Path); pathChanged {
+			parsed.Path, parsed.RawPath = cleaned, ""
 			changed = true
 		}
 	}
-	if parsed.RawQuery != "" || changed {
-		parsed.RawQuery = query.Encode()
+	if parsed.RawQuery != "" {
+		if cleaned, queryChanged := scrubRawQuery(parsed.RawQuery); queryChanged {
+			parsed.RawQuery = cleaned
+			changed = true
+		}
 	}
 	if !changed {
 		return trimmed
@@ -217,23 +228,87 @@ func sanitizeTargetURI(raw string) string {
 	return parsed.String()
 }
 
-func sanitizeOpaqueQuery(raw string, parsed *url.URL) string {
-	if parsed.RawQuery == "" {
-		return raw
-	}
-	query := parsed.Query()
-	changed := false
-	for key := range query {
-		if isSensitiveQueryKey(key) {
-			query.Del(key)
-			changed = true
+// scrubRawQuery drops credential-carrying pairs from a raw query string.
+// Pairs split on both `&` and `;` (providers and proxies use both as
+// delimiters), so a `;token=...` tail cannot hide behind the `&` parser.
+func scrubRawQuery(rawQuery string) (string, bool) {
+	pairs := strings.Split(strings.ReplaceAll(rawQuery, ";", "&"), "&")
+	kept := make([]string, 0, len(pairs))
+	for _, pair := range pairs {
+		if pair == "" {
+			continue
 		}
+		key, value, _ := strings.Cut(pair, "=")
+		if credentialPair(key, value) {
+			continue
+		}
+		kept = append(kept, pair)
 	}
-	if !changed {
-		return raw
+	cleaned := strings.Join(kept, "&")
+	return cleaned, cleaned != rawQuery
+}
+
+// scrubPathParams drops credential-carrying matrix parameters (`;token=...`)
+// from a hierarchical URL path, keeping every other segment byte-identical.
+func scrubPathParams(path string) (string, bool) {
+	if !strings.Contains(path, ";") {
+		return path, false
 	}
-	parsed.RawQuery = query.Encode()
-	return parsed.String()
+	segments := strings.Split(path, "/")
+	changed := false
+	for i, segment := range segments {
+		parts := strings.Split(segment, ";")
+		if len(parts) < 2 {
+			continue
+		}
+		kept := make([]string, 0, len(parts))
+		kept = append(kept, parts[0])
+		for _, part := range parts[1:] {
+			key, value, _ := strings.Cut(part, "=")
+			if credentialPair(key, value) {
+				changed = true
+				continue
+			}
+			kept = append(kept, part)
+		}
+		segments[i] = strings.Join(kept, ";")
+	}
+	return strings.Join(segments, "/"), changed
+}
+
+// credentialPair reports whether one query or matrix pair carries a
+// credential: a sensitive key (raw or percent-decoded), a value nesting a
+// credentialed `scheme://user@host` URL, or an email address on either side.
+func credentialPair(key, value string) bool {
+	decodedKey := key
+	if unescaped, err := url.QueryUnescape(key); err == nil {
+		decodedKey = unescaped
+	}
+	if isSensitiveQueryKey(key) || isSensitiveQueryKey(decodedKey) {
+		return true
+	}
+	decodedValue := value
+	if unescaped, err := url.QueryUnescape(value); err == nil {
+		decodedValue = unescaped
+	}
+	if emailPattern.MatchString(decodedKey) || emailPattern.MatchString(decodedValue) {
+		return true
+	}
+	return valueNestsCredentials(decodedValue)
+}
+
+// valueNestsCredentials reports whether a parameter value embeds a URL whose
+// authority carries userinfo (`https://user:pw@host/...`).
+func valueNestsCredentials(value string) bool {
+	idx := strings.Index(value, "://")
+	if idx < 0 {
+		return false
+	}
+	authority := value[idx+3:]
+	if end := strings.IndexAny(authority, "/?#"); end >= 0 {
+		authority = authority[:end]
+	}
+	return strings.Contains(authority, "@")
 }
 
 // isSensitiveQueryKey extends the SDK-shaped sensitive-key pattern with the

@@ -58,16 +58,10 @@ type Config struct {
 	SpaceAllowlist []string
 	// SpaceDenylist excludes these space ids or keys from discovery.
 	SpaceDenylist []string
-	// UpdatedSince is the optional incremental-sync watermark: pages whose
-	// current version was created before it are filtered out. Zero disables
-	// the filter (full sync).
-	UpdatedSince time.Time
-	// UpdatedSinceLookback is a relative form of UpdatedSince, resolved
-	// against the claim start at collect time when UpdatedSince is zero.
-	UpdatedSinceLookback time.Duration
 	// AllowEmptySuccessor is the attestation.allow_empty_successor option:
 	// the operator attests an empty successor generation is legitimate. It is
-	// carried onto the result generation as TrustedDeletion.
+	// carried onto the result generation as TrustedDeletion, and only on a
+	// complete result; partial and truncated results never stamp it.
 	AllowEmptySuccessor bool
 	// PageLimit is the per-request page size.
 	PageLimit int
@@ -133,7 +127,7 @@ func ParseConfig(raw map[string]any, getenv func(string) string) (Config, error)
 	if err != nil {
 		return Config{}, err
 	}
-	if err := onlyKeys("source", source, "base_url", "space_id", "root_page_id", "space_key", "page_limit", "max_total_pages", "discover_spaces", "space_allowlist", "space_denylist", "updated_since"); err != nil {
+	if err := onlyKeys("source", source, "base_url", "space_id", "root_page_id", "space_key", "page_limit", "max_total_pages", "discover_spaces", "space_allowlist", "space_denylist"); err != nil {
 		return Config{}, err
 	}
 	cfg := Config{
@@ -241,7 +235,8 @@ func parseLimits(cfg *Config, raw map[string]any) error {
 // attests that an empty or sharply shrunken successor generation is
 // legitimate; the collector SDK (v0.2.0-rc.4+) carries it as
 // Generation.TrustedDeletion, and Collect stamps it onto the result
-// generation. Absent and false behave the same: no attestation.
+// generation only when the result is complete. Absent and false behave the
+// same: no attestation.
 func parseAttestation(cfg *Config, raw map[string]any) error {
 	attestation, err := section(raw, "attestation")
 	if err != nil {

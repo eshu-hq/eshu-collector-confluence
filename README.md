@@ -38,6 +38,14 @@ stdout: `collector --sdk-stdio` (that flag is required).
 The host builds the final envelope, checks the result, and owns claims
 and commits, so the collector stores nothing itself.
 
+Every claim emits the complete current page set as a full snapshot;
+there is no `updated_since` window, because the host commits each
+result as a successor generation and a windowed partial page set would
+read as deletions. Core skips a no-op sync when the result's
+`freshness_hint` matches the active generation. Windowed incremental
+sync is deferred until the SDK exposes the previous generation's
+hint on the claim (`Claim.PreviousFreshnessHint`).
+
 ## Documentation
 
 | Page | What's in it |

@@ -97,7 +97,7 @@ func (c *Collector) collect(ctx context.Context, claim sdk.Claim, clock func() t
 	if err != nil {
 		return terminalResult(claim, startedAt, FailureInvalidConfig)
 	}
-	cfg := resolveUpdatedSince(c.Config, startedAt)
+	cfg := c.Config
 	snap, err := readSnapshot(runCtx, client, cfg)
 	if err != nil {
 		return c.failure(claim, startedAt, err)
@@ -147,7 +147,10 @@ func (c *Collector) success(claim sdk.Claim, observedAt, finishedAt time.Time, b
 		status.WarningCount = warnings
 	}
 	result := base(claim, state, observedAt)
-	result.Generation.TrustedDeletion = c.Config.AllowEmptySuccessor
+	// Trusted deletion is attested only for a complete snapshot: a partial
+	// or truncated read must never stamp it, whatever the operator set,
+	// because the missing pages are read failures, not deletions.
+	result.Generation.TrustedDeletion = c.Config.AllowEmptySuccessor && state == sdk.ResultComplete
 	result.Generation.FreshnessHint = freshnessHint(built.facts)
 	result.Facts = built.facts
 	result.Statuses = []sdk.Status{status}

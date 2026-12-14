@@ -10,7 +10,6 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"time"
 )
 
 // snapshot is the bounded page set read for one claimed scope.
@@ -43,7 +42,6 @@ func (s snapshot) spaceKeyFor(page Page) string {
 // readSnapshot lists and fetches the bounded page set for the configured
 // target: discovered spaces, one space, or one root page tree.
 func readSnapshot(ctx context.Context, client Client, cfg Config) (snapshot, error) {
-	cfg = resolveUpdatedSince(cfg, time.Now().UTC())
 	if cfg.DiscoverSpaces {
 		return readDiscoveredSpaces(ctx, client, cfg)
 	}
@@ -73,14 +71,23 @@ func readDiscoveredSpaces(ctx context.Context, client Client, cfg Config) (snaps
 			out.spaceKeyByPage[id] = key
 		}
 	}
-	for index, space := range selected {
+	spaceSet := false
+	for _, space := range selected {
 		knownSpace := space
 		snap, err := readSpaceKnown(ctx, client, cfg, space.ID, &knownSpace)
 		if err != nil {
+			if errors.Is(err, ErrPermissionDenied) {
+				// One unreadable space must not abort the whole sweep:
+				// count it skipped so the result is partial and the
+				// remaining readable spaces still sync.
+				out.skipped++
+				continue
+			}
 			return snapshot{}, err
 		}
-		if index == 0 {
+		if !spaceSet {
 			out.space = snap.space
+			spaceSet = true
 		}
 		out.spaceKeys = append(out.spaceKeys, firstNonEmpty(snap.space.Key, snap.space.ID))
 		out.pages = append(out.pages, snap.pages...)
@@ -90,17 +97,21 @@ func readDiscoveredSpaces(ctx context.Context, client Client, cfg Config) (snaps
 	}
 	if cfg.SpaceID != "" && !known[cfg.SpaceID] {
 		snap, err := readSpace(ctx, client, cfg)
-		if err != nil {
+		switch {
+		case err != nil && errors.Is(err, ErrPermissionDenied):
+			out.skipped++
+		case err != nil:
 			return snapshot{}, err
+		default:
+			if !spaceSet {
+				out.space = snap.space
+			}
+			out.spaceKeys = append(out.spaceKeys, firstNonEmpty(snap.space.Key, snap.space.ID))
+			out.pages = append(out.pages, snap.pages...)
+			out.skipped += snap.skipped
+			out.truncated = out.truncated || snap.truncated
+			mergeSpaceKeys(snap)
 		}
-		if len(selected) == 0 {
-			out.space = snap.space
-		}
-		out.spaceKeys = append(out.spaceKeys, firstNonEmpty(snap.space.Key, snap.space.ID))
-		out.pages = append(out.pages, snap.pages...)
-		out.skipped += snap.skipped
-		out.truncated = out.truncated || snap.truncated
-		mergeSpaceKeys(snap)
 	}
 	pages, _ := latestCurrentPages(out.pages)
 	out.pages = pages
@@ -112,10 +123,10 @@ func readSpace(ctx context.Context, client Client, cfg Config) (snapshot, error)
 }
 
 // readSpaceKnown reads one space. When known is non-nil (multi-space
-// discovery already listed the space) the GetSpace call is skipped. Listed
-// pages carry their storage body (ListSpacePages asks for body-format=storage
-// plus labels/version), so GetPage is issued only for a listed page that is
-// missing its body, version, or labels; see pageNeedsDetailFetch.
+// discovery already listed the space) the GetSpace call is skipped. The v2
+// bulk listing carries no body or labels, so every listed page's body,
+// labels, and version are fetched exactly once by GetPage; see
+// fetchListedPages.
 func readSpaceKnown(ctx context.Context, client Client, cfg Config, spaceID string, known *Space) (snapshot, error) {
 	space := Space{ID: spaceID}
 	if known != nil {
@@ -143,11 +154,6 @@ func readSpaceKnown(ctx context.Context, client Client, cfg Config, spaceID stri
 			skipped++
 			continue
 		}
-		// An incremental window the listing itself can prove stale never
-		// costs a detail fetch; it is filtered, not counted as skipped.
-		if pageBeforeCutoff(page, cfg.UpdatedSince) {
-			continue
-		}
 		listedPages = append(listedPages, page)
 	}
 	fetched, fetchSkipped, err := fetchListedPages(ctx, client, listedPages, cfg.FetchConcurrency)
@@ -170,7 +176,7 @@ func readSpaceKnown(ctx context.Context, client Client, cfg Config, spaceID stri
 	}
 	return snapshot{
 		space:          space,
-		pages:          filterUpdatedSince(applyAncestors(current), cfg.UpdatedSince),
+		pages:          applyAncestors(current),
 		spaceKeyByPage: byPage,
 		skipped:        skipped,
 		truncated:      truncated,
@@ -195,7 +201,7 @@ func readPageTree(ctx context.Context, client Client, cfg Config) (snapshot, err
 	skipped += dropped
 	return snapshot{
 		space:     Space{ID: firstSpaceID(pages), Key: cfg.SpaceKey},
-		pages:     filterUpdatedSince(applyAncestors(current), cfg.UpdatedSince),
+		pages:     applyAncestors(current),
 		skipped:   skipped,
 		truncated: truncated,
 	}, nil
@@ -222,10 +228,11 @@ func fetchPages(ctx context.Context, client Client, ids []string, workers int) (
 	return fetchListedPages(ctx, client, stubs, workers)
 }
 
-// fetchListedPages is fetchPages over already-listed pages: a page that
-// pageNeedsDetailFetch accepts is reused as-is and costs no request, so a
-// listing that already returned the body never transfers it twice. Every
-// other page is fetched with GetPage and its outcome keeps the input index.
+// fetchListedPages is fetchPages over already-listed pages: every page is
+// fetched exactly once with GetPage (the v2 bulk listing carries no body or
+// labels, so no listed page can be reused as-is), and its outcome keeps the
+// input index. Listed fields still merge under the detail response, so a
+// sparse detail never erases data the listing returned.
 func fetchListedPages(ctx context.Context, client Client, listed []Page, workers int) ([]fetchedPage, int, error) {
 	ids := make([]string, len(listed))
 	for index, page := range listed {
@@ -251,11 +258,6 @@ func fetchListedPages(ctx context.Context, client Client, listed []Page, workers
 		go func() {
 			defer wg.Done()
 			for index := range jobs {
-				if !pageNeedsDetailFetch(listed[index]) {
-					outcomes[index].started = true
-					outcomes[index].page = listed[index]
-					continue
-				}
 				page, err := client.GetPage(ctx, ids[index])
 				outcomes[index].started = true
 				switch {
@@ -406,8 +408,8 @@ func cleanPage(page Page) Page {
 	page.Links.Base = cleanText(page.Links.Base)
 	page.Links.WebUI = cleanText(page.Links.WebUI)
 	// A nil labels result stays nil: it means the field was absent (for
-	// example in a listing), which pageNeedsDetailFetch must distinguish from
-	// a present-but-empty result.
+	// example in a listing), which mergePageDetails must distinguish from a
+	// present-but-empty result.
 	if page.Labels.Results != nil {
 		labels := make([]Label, 0, len(page.Labels.Results))
 		for _, label := range page.Labels.Results {

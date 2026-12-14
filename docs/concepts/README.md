@@ -67,12 +67,12 @@ each with `eshu component grant dev.eshu.collector.confluence --version 0.1.0 --
 ## Honest limits worth knowing upfront
 
 An empty or much smaller snapshot can't yet replace the current one on
-request. Setting `attestation.allow_empty_successor: true` ends the
-claim as `terminal` with `unsupported_option`, before any Confluence
-request, because the published SDK can't carry that promise yet. With
-the setting off, Eshu's safety check refuses such a snapshot, as it
-does for any collector. This should lift when an SDK release carries
-the needed field.
+request. Setting `attestation.allow_empty_successor: true` stamps
+`trusted_deletion` on the result generation, but only when the result
+is `complete`: partial and truncated reads never stamp it, because
+their missing pages are read failures, not deletions. With the setting
+off, Eshu's safety check refuses such a snapshot, as it does for any
+collector.
 
 `eshu component inspect` and `verify` judge this manifest once the
 four grants are recorded. `eshu component conform` still refuses these

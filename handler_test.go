@@ -37,8 +37,8 @@ func TestHandleServesAClaimEndToEnd(t *testing.T) {
 		t.Fatalf("State = %q, want complete", handled.Result.State)
 	}
 	assertHostAccepts(t, handled.Result)
-	if handled.Requests["get_space/success"] != 1 || handled.Requests["list_pages/success"] != 1 || handled.Requests["fetch_page/success"] != 0 {
-		t.Errorf("requests = %v, want one space read, one page listing, and no per-page detail reads (listed bodies are reused)", handled.Requests)
+	if handled.Requests["get_space/success"] != 1 || handled.Requests["list_pages/success"] != 1 || handled.Requests["fetch_page/success"] != 2 {
+		t.Errorf("requests = %v, want one space read, one lightweight listing, and exactly one detail read per page (the v2 listing carries no body or labels)", handled.Requests)
 	}
 	line, err := HealthLine(handled, 1500*time.Millisecond)
 	if err != nil {

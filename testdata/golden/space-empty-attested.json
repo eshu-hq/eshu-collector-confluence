@@ -47,7 +47,7 @@
   },
   "outcome": "collected",
   "requests": [
-    "GET /wiki/api/v2/spaces/12345/pages?body-format=storage\u0026include-labels=true\u0026include-version=true\u0026limit=100\u0026status=current",
+    "GET /wiki/api/v2/spaces/12345/pages?limit=100&status=current",
     "GET /wiki/api/v2/spaces/12345?"
   ],
   "scenario": "space-empty-attested",

@@ -73,26 +73,33 @@ func completeListedPage(id, title, body string) Page {
 	}
 }
 
-// TestListedBodyIsFetchedOnce proves the double-fetch fix: when the space
-// listing already carries body, version, and labels, Collect issues zero
-// GetPage calls, and when the listing is sparse it issues exactly one per
-// page — never two body transfers for the same page.
+// TestListedBodyIsFetchedOnce proves the single-fetch contract against the
+// real Confluence Cloud v2 API: the bulk listing carries no body or labels,
+// so Collect issues exactly one GetPage per listed page — never zero (a
+// listed page has no body to reuse) and never two body transfers for the
+// same page. Sparse detail responses still merge under listed fields.
 func TestListedBodyIsFetchedOnce(t *testing.T) {
 	t.Parallel()
 
 	body := `<p>Only <a href="https://docs.example.invalid/once">once</a></p>`
-	complete := &countingClient{listed: []Page{
-		completeListedPage("1001", "One", body),
-		completeListedPage("1002", "Two", body),
-	}}
+	complete := &countingClient{
+		listed: []Page{
+			completeListedPage("1001", "One", body),
+			completeListedPage("1002", "Two", body),
+		},
+		detail: map[string]Page{
+			"1001": completeListedPage("1001", "One", body),
+			"1002": completeListedPage("1002", "Two", body),
+		},
+	}
 	cfg := countingConfig()
 	outcome := (&Collector{Config: cfg, Client: complete, Clock: fixedClock()}).Collect(t.Context(), testClaim())
 	if outcome.State != sdk.ResultComplete {
 		t.Fatalf("State = %q, want complete (statuses %#v)", outcome.State, outcome.Statuses)
 	}
 	assertHostAccepts(t, outcome)
-	if got := complete.getPageCalls.Load(); got != 0 {
-		t.Errorf("GetPage calls = %d, want 0 when the listing carries body+version+labels", got)
+	if got := complete.getPageCalls.Load(); got != 2 {
+		t.Errorf("GetPage calls = %d, want exactly one per listed page (2)", got)
 	}
 	if got := kindCounts(outcome)[FactKindDocument]; got != 2 {
 		t.Errorf("documents = %d, want both listed pages", got)

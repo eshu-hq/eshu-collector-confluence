@@ -11,8 +11,12 @@ import (
 )
 
 // pageSection is one heading-delimited slice of a page body: the rendered
-// storage fragment after its heading (the heading node itself is excluded),
-// and the normalized plain text of that fragment.
+// storage fragment after its heading (the heading node itself is excluded
+// from HTML and Plain, which carry only the section content), and the
+// normalized plain text of that fragment. HeadingHTML keeps the rendered
+// heading node so links inside the heading (`<h2><a ...>`) still emit as
+// links of this section. HeadingText is credential-redacted before it feeds
+// the anchor slug and the source refs.
 type pageSection struct {
 	ID           string
 	HeadingText  string
@@ -21,6 +25,7 @@ type pageSection struct {
 	OrdinalPath  []int
 	ParentID     string
 	HTML         string
+	HeadingHTML  string
 	Plain        string
 }
 
@@ -28,20 +33,24 @@ type pageSection struct {
 // sections on h1/h2/h3 elements. Content before the first heading forms the
 // root section (heading text = the page title, anchor "body"); a body with
 // no headings yields just that root section, and a body whose first block is
-// a heading yields no empty root section. Ordinal paths are hierarchical:
-// the first h1 is [1], an h2 beneath it is [1 1], the next h2 is [1 2], an
-// h3 beneath that is [1 2 1]. A body the parser rejects yields one root
-// section over the raw body.
+// a heading yields no empty root section. Ordinal paths are hierarchical.
+// The root section occupies [1] whenever preamble content precedes the
+// first heading, so that first h1 is [2], an h2 beneath it is [2 1], the
+// next h2 is [2 2], and an h3 beneath that is [2 2 1]. When the body starts
+// with a heading the empty root is dropped, so the first h1 is [1] and an
+// h2 beneath it is [1 1]. A body the parser rejects yields one root section
+// over the raw body. Heading text (page titles included) is redacted before
+// it feeds anchors, source refs, or any emitted heading text.
 func splitSections(body, pageTitle string) []pageSection {
 	root, err := html.Parse(strings.NewReader(body))
 	if err != nil {
 		return []pageSection{{
-			ID: "s1", HeadingText: pageTitle, Anchor: "body",
+			ID: "s1", HeadingText: redactPlainText(pageTitle), Anchor: "body",
 			OrdinalPath: []int{1}, HTML: body, Plain: redactPlainText(plainText(body)),
 		}}
 	}
 	bodyNode := findBodyNode(root)
-	builder := &sectionBuilder{pageTitle: pageTitle}
+	builder := &sectionBuilder{pageTitle: redactPlainText(pageTitle)}
 	builder.beginRoot()
 	processBlocks(bodyNode, builder)
 	return builder.finish()
@@ -93,8 +102,11 @@ func (b *sectionBuilder) flushCurrent() {
 	b.html.Reset()
 }
 
-// startHeading opens a new section for a heading of the given level.
-func (b *sectionBuilder) startHeading(level int, headingText string) {
+// startHeading opens a new section for a heading of the given level. The
+// heading text is redacted before it feeds the anchor slug, and the rendered
+// heading node is kept on the section so its links emit with the section.
+func (b *sectionBuilder) startHeading(level int, headingText string, headingNode *html.Node) {
+	headingText = redactPlainText(headingText)
 	// A heading as the very first block discards the still-empty root
 	// section, so the first heading starts at ordinal [1] (finish drops the
 	// empty root).
@@ -109,6 +121,7 @@ func (b *sectionBuilder) startHeading(level int, headingText string) {
 		HeadingLevel: level,
 		Anchor:       anchor,
 		OrdinalPath:  path,
+		HeadingHTML:  renderNode(headingNode),
 	}
 	b.sections = append(b.sections, b.current)
 	b.path = path
@@ -120,11 +133,21 @@ func (b *sectionBuilder) addBlock(node *html.Node) {
 	case nil:
 		b.beginRoot()
 	}
-	var rendered strings.Builder
-	if err := html.Render(&rendered, node); err == nil {
-		b.html.WriteString(rendered.String())
-		b.html.WriteByte('\n')
+	b.html.WriteString(renderNode(node))
+	b.html.WriteByte('\n')
+}
+
+// renderNode renders one node back to storage HTML, or "" when the renderer
+// refuses it.
+func renderNode(node *html.Node) string {
+	if node == nil {
+		return ""
 	}
+	var rendered strings.Builder
+	if err := html.Render(&rendered, node); err != nil {
+		return ""
+	}
+	return rendered.String()
 }
 
 func (b *sectionBuilder) uniqueAnchor(anchor string) string {
@@ -183,7 +206,7 @@ func processBlocks(node *html.Node, builder *sectionBuilder) {
 			continue
 		}
 		if level := headingLevel(child.Data); level > 0 {
-			builder.startHeading(level, nodeText(child))
+			builder.startHeading(level, nodeText(child), child)
 			continue
 		}
 		if isBlockContainer(child.Data) {

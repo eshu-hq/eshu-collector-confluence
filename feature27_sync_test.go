@@ -10,7 +10,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
@@ -124,60 +123,6 @@ func TestMultiSpaceDiscoveryAllowDeny(t *testing.T) {
 	allowedKey := discover(func(cfg *Config) { cfg.SpaceAllowlist = []string{"eng"} })
 	if got := kindCounts(allowedKey)[FactKindDocument]; got != 1 {
 		t.Errorf("allowlist-by-key documents = %d, want only ENG", got)
-	}
-}
-
-func TestUpdatedSinceFiltersStalePages(t *testing.T) {
-	t.Parallel()
-
-	site := newFakeSite(t)
-	old := samplePage("1001", "Old")
-	old.Version.CreatedAt = "2026-08-01T00:00:00.000Z"
-	site.addPage(old)
-	fresh := samplePage("1002", "Fresh")
-	fresh.Version.CreatedAt = "2026-09-20T00:00:00.000Z"
-	site.addPage(fresh)
-
-	cfg := testConfig(site)
-	cfg.UpdatedSince = time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
-	outcome := collectOnce(t, site, cfg, testClaim())
-	assertHostAccepts(t, outcome)
-	docs := documentsByID(t, outcome)
-	if len(docs) != 1 || docs["1002"] == nil {
-		t.Fatalf("documents = %v, want only the fresh page inside the window", docs)
-	}
-	if outcome.State != sdk.ResultComplete {
-		t.Errorf("State = %q, want complete: window filtering is not a read failure", outcome.State)
-	}
-	meta := outcome.Facts[0].Payload["source_metadata"].(map[string]any)
-	if meta["failure_count"] != "0" {
-		t.Errorf("failure_count = %v, want 0 for clean window filtering", meta["failure_count"])
-	}
-}
-
-func TestUpdatedSinceConfigParsing(t *testing.T) {
-	t.Parallel()
-
-	raw := validRaw()
-	raw["source"].(map[string]any)["updated_since"] = "2026-09-01T00:00:00Z"
-	cfg, err := ParseConfig(raw, envFrom(basicEnv))
-	if err != nil || cfg.UpdatedSince.IsZero() {
-		t.Fatalf("RFC3339 updated_since: cfg=%+v err=%v", cfg.UpdatedSince, err)
-	}
-	raw["source"].(map[string]any)["updated_since"] = "30d"
-	cfg, err = ParseConfig(raw, envFrom(basicEnv))
-	if err != nil || cfg.UpdatedSinceLookback != 30*24*time.Hour {
-		t.Fatalf("30d lookback: %v err=%v", cfg.UpdatedSinceLookback, err)
-	}
-	resolved := resolveUpdatedSince(cfg, testNow())
-	if want := testNow().Add(-30 * 24 * time.Hour); !resolved.UpdatedSince.Equal(want) {
-		t.Errorf("resolved cutoff = %v, want %v", resolved.UpdatedSince, want)
-	}
-	raw["source"].(map[string]any)["updated_since"] = "whenever"
-	if _, err := ParseConfig(raw, envFrom(basicEnv)); err == nil {
-		t.Error("updated_since=whenever accepted, want a config error")
-	} else if ClassifyConfigError(err) != FailureInvalidConfig {
-		t.Errorf("class = %q, want invalid-config", ClassifyConfigError(err))
 	}
 }
 
@@ -414,13 +359,5 @@ func TestConfigDiscoverBranches(t *testing.T) {
 	}
 	if got := (&configError{class: "some-class"}).FailureClass(); got != "some-class" {
 		t.Errorf("FailureClass = %q", got)
-	}
-	for _, bad := range []string{"0s", "-1h", "abc", "d", "1.5d"} {
-		if _, err := parseLookback(bad); err == nil {
-			t.Errorf("parseLookback(%q) accepted, want error", bad)
-		}
-	}
-	if got, err := parseLookback("48h"); err != nil || got != 48*time.Hour {
-		t.Errorf("parseLookback(48h) = %v, %v", got, err)
 	}
 }

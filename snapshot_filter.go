@@ -6,7 +6,6 @@ package confluence
 import (
 	"sort"
 	"strings"
-	"time"
 )
 
 // selectSpaces cleans discovered spaces, drops blank ids and non-current
@@ -47,50 +46,6 @@ func spaceMatches(space Space, values []string) bool {
 		}
 	}
 	return false
-}
-
-// pageNeedsDetailFetch reports whether a listed page is missing data only a
-// GetPage call can supply: its storage body, its version, or its labels
-// field. A present-but-empty labels result counts as present; a nil result
-// (field absent from the listing) counts as missing.
-func pageNeedsDetailFetch(page Page) bool {
-	if strings.TrimSpace(page.Body.Storage.Value) == "" {
-		return true
-	}
-	if page.Version.Number == 0 {
-		return true
-	}
-	return page.Labels.Results == nil
-}
-
-// pageBeforeCutoff reports whether the page's current version predates the
-// incremental cutoff. An unparseable or absent timestamp cannot prove the
-// page stale, so it is kept.
-func pageBeforeCutoff(page Page, cutoff time.Time) bool {
-	if cutoff.IsZero() {
-		return false
-	}
-	createdAt, err := time.Parse(time.RFC3339Nano, page.Version.CreatedAt)
-	if err != nil {
-		return false
-	}
-	return createdAt.Before(cutoff)
-}
-
-// filterUpdatedSince drops pages outside the incremental window. Filtered
-// pages are not counted in skipped: the window is an operator-chosen sync
-// scope, not a read failure.
-func filterUpdatedSince(pages []Page, cutoff time.Time) []Page {
-	if cutoff.IsZero() {
-		return pages
-	}
-	out := make([]Page, 0, len(pages))
-	for _, page := range pages {
-		if !pageBeforeCutoff(page, cutoff) {
-			out = append(out, page)
-		}
-	}
-	return out
 }
 
 // applyAncestors fills each page's ancestor chain: the provider-reported

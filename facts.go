@@ -9,8 +9,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
@@ -97,8 +99,26 @@ func (b factBuilder) assemble(ctx context.Context, snap snapshot) (assembled, er
 
 func (b factBuilder) sourceID() string { return b.claim.Scope.ID }
 
+// discoverExternalID is the stable documentation_source identity for
+// multi-space discovery, derived from the configured site host rather than
+// whichever space the sweep happened to read first: adding or archiving a
+// space never mutates it, and a sweep that selects zero spaces still stamps
+// a non-empty external id. The claim scope id is the fallback when the base
+// URL carries no host.
+func (b factBuilder) discoverExternalID() string {
+	if parsed, err := url.Parse(b.cfg.BaseURL); err == nil {
+		if host := strings.ToLower(parsed.Host); host != "" {
+			return "site:" + host
+		}
+	}
+	return b.claim.Scope.ID
+}
+
 func (b factBuilder) sourceFact(space Space, state assembled) (sdk.Fact, error) {
 	externalID := firstNonEmpty(space.ID, b.cfg.RootPageID)
+	if b.cfg.DiscoverSpaces {
+		externalID = b.discoverExternalID()
+	}
 	metadata := map[string]string{
 		"page_count":       strconv.Itoa(state.pageCount),
 		"failure_count":    strconv.Itoa(state.skipped),
@@ -117,7 +137,7 @@ func (b factBuilder) sourceFact(space Space, state assembled) (sdk.Fact, error) 
 		SourceID:       b.sourceID(),
 		SourceSystem:   SourceSystem,
 		ExternalID:     externalID,
-		DisplayName:    strPtr(firstNonEmpty(space.Name, space.Key, b.cfg.RootPageID)),
+		DisplayName:    strPtr(firstNonEmpty(space.Name, space.Key, b.cfg.RootPageID, externalID)),
 		BaseURI:        strPtr(b.cfg.BaseURL),
 		SourceType:     strPtr(b.sourceType()),
 		Labels:         labels,
@@ -195,7 +215,11 @@ func (b factBuilder) pageFacts(page Page, spaceKey string) (pageGroup, error) {
 		})
 		facts = append(facts, b.fact(FactKindSection, SectionSchemaVersion, sectionKey, sectionPayload, uri, page.ID))
 
-		for _, link := range extractLinks(sec.HTML) {
+		// Links inside the heading itself (`<h2><a ...>`) belong to this
+		// section and precede its body links in document order.
+		sectionLinks := extractLinks(sec.HeadingHTML)
+		sectionLinks = append(sectionLinks, extractLinks(sec.HTML)...)
+		for _, link := range sectionLinks {
 			linkSeq++
 			linkID := "link:" + strconv.Itoa(linkSeq)
 			kind := link.targetKind
@@ -260,7 +284,7 @@ func documentv1(sourceID, documentID, revision, format, uri string, page Page, s
 		ExternalID:       strPtr(page.ID),
 		RevisionID:       strPtr(revision),
 		CanonicalURI:     strPtr(uri),
-		Title:            strPtr(page.Title),
+		Title:            strPtr(redactPlainText(page.Title)),
 		ParentDocumentID: strPtr(parentDocumentID(page.ParentID)),
 		DocumentType:     strPtr("page"),
 		Format:           strPtr(format),

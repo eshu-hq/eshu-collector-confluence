@@ -195,7 +195,7 @@
   "requests": [
     "GET /wiki/api/v2/pages/1001?body-format=storage&include-labels=true&include-version=true",
     "GET /wiki/api/v2/pages/1002?body-format=storage&include-labels=true&include-version=true",
-    "GET /wiki/api/v2/spaces/12345/pages?body-format=storage&include-labels=true&include-version=true&limit=5&status=current",
+    "GET /wiki/api/v2/spaces/12345/pages?limit=5&status=current",
     "GET /wiki/api/v2/spaces/12345?"
   ],
   "scenario": "space-cap-overflow",

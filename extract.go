@@ -119,17 +119,36 @@ func plainText(body string) string {
 
 // nodeText concatenates the text nodes under node in document order, collapsing
 // whitespace. Each text node is followed by a space before the collapse, which
-// matches the in-tree collector's output.
+// matches the in-tree collector's output. A CDATA section inside storage XHTML
+// (`<![CDATA[...]]>`) parses as a comment node whose data is "[CDATA[...]]";
+// its inner text is real content (code macro bodies, link-body anchor text),
+// so it is extracted like a text node. Ordinary comments stay ignored.
 func nodeText(node *html.Node) string {
 	var builder strings.Builder
 	walkSubtree(node, func(current *html.Node) bool {
-		if current.Type == html.TextNode {
+		switch current.Type {
+		case html.TextNode:
 			builder.WriteString(current.Data)
 			builder.WriteByte(' ')
+		case html.CommentNode:
+			if inner, ok := cdataInnerText(current.Data); ok {
+				builder.WriteString(inner)
+				builder.WriteByte(' ')
+			}
 		}
 		return true
 	})
 	return strings.Join(strings.Fields(builder.String()), " ")
+}
+
+// cdataInnerText returns the payload of a CDATA comment node's data, or false
+// when the comment is not a CDATA section.
+func cdataInnerText(data string) (string, bool) {
+	const open, close = "[CDATA[", "]]"
+	if !strings.HasPrefix(data, open) || !strings.HasSuffix(data, close) {
+		return "", false
+	}
+	return data[len(open) : len(data)-len(close)], true
 }
 
 func attr(node *html.Node, name string) string {

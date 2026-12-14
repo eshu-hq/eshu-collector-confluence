@@ -52,18 +52,18 @@ func (c *HTTPClient) ListSpaces(ctx context.Context, limit int, maxTotalSpaces i
 
 // ListSpacePages reads current pages visible in a Confluence space, bounded by
 // both the per-request limit and maxTotalPages across the whole cursor walk.
-// The listing asks for the storage-format body (`body-format=storage`), so
-// callers can reuse each listed page's body instead of fetching it again; see
-// pageNeedsDetailFetch. The returned bool is true when the walk stopped (at
+// The Confluence Cloud v2 bulk listing (`GET /api/v2/spaces/{id}/pages`)
+// accepts only id, depth, sort, status, title, body-format, cursor, and
+// limit, and its PageBulk results never carry labels, so the listing asks for
+// lightweight metadata only (no body-format): each listed page's body,
+// labels, and version are fetched exactly once by GetPage; see
+// fetchListedPages. The returned bool is true when the walk stopped (at
 // maxTotalPages, the cursor-page backstop, or a repeated cursor) while the
 // provider still had more data to return; it is never a false positive from
 // the walk's own natural end.
 func (c *HTTPClient) ListSpacePages(ctx context.Context, spaceID string, limit int, maxTotalPages int) ([]Page, bool, error) {
 	values := url.Values{}
-	values.Set("body-format", "storage")
 	values.Set("status", "current")
-	values.Set("include-labels", "true")
-	values.Set("include-version", "true")
 	values.Set("limit", strconv.Itoa(limit))
 	maxTotalPages = normalizedMaxTotalPages(maxTotalPages)
 

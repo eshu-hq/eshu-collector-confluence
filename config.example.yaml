@@ -34,7 +34,9 @@ config:
     # discover_spaces: true        # optional: list all spaces and sync the selected ones
     # space_allowlist: ["ENG"]     # optional discovery filter by space id or key
     # space_denylist: ["ARCHIVED"] # optional discovery exclusion by space id or key
-    # updated_since: "2026-09-01T00:00:00Z"  # optional incremental watermark (RFC3339 or lookback like "30d")
+    # No updated_since window: every claim emits the complete current page
+    # set as a full snapshot, and core skips a no-op sync by freshness_hint.
+    # Windowed sync is deferred pending SDK Claim.PreviousFreshnessHint.
     # root_page_id: "67890"
     # space_key: ENG            # optional label for page-tree mode
     page_limit: 100             # per-request page size, 1..250
@@ -47,8 +49,9 @@ config:
     # bearer_token_env: ESHU_CONFLUENCE_BEARER_TOKEN
   attestation:
     # Maps ESHU_CONFLUENCE_ALLOW_EMPTY_SUCCESSOR. true stamps
-    # generation.trusted_deletion on the result: the empty successor is
-    # attested legitimate. Leave it false unless the space was emptied on purpose.
+    # generation.trusted_deletion on complete results only (partial and
+    # truncated results never stamp it): the empty successor is attested
+    # legitimate. Leave it false unless the space was emptied on purpose.
     allow_empty_successor: false
   limits:
     # Upper bound for one claim. The host kills the process at the claim's
