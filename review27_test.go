@@ -355,3 +355,46 @@ func TestUpdatedSinceKeyRejected27(t *testing.T) {
 		t.Errorf("class = %q, want invalid-config", ClassifyConfigError(err))
 	}
 }
+
+func TestAdversarialCDATAGreaterThanAndRelativeNestedRedaction27(t *testing.T) {
+	t.Parallel()
+
+	body := `<h1>Code</h1>` +
+		`<ac:structured-macro ac:name="code"><ac:plain-text-body><![CDATA[curl https://example.invalid/deploy?token=sekrit&env=prod > /tmp/out.log]]></ac:plain-text-body></ac:structured-macro>` +
+		`<p><ac:link><ri:page ri:content-id="2002"/><ac:plain-text-link-body><![CDATA[A -> B Guide]]></ac:plain-text-link-body></ac:link></p>` +
+		`<p><a href="/wiki/display/ENG/Home;jsessionid=CANARYREL1;token=CANARYREL2">rel</a></p>` +
+		`<p><a href="https://docs.example.invalid/x?redirect=https://evil.example.invalid/cb?token=CANARYNEST1">nest</a></p>`
+
+	sections := splitSections(body, "Code Page")
+	if len(sections) == 0 {
+		t.Fatal("splitSections returned 0 sections")
+	}
+	if strings.Contains(sections[0].Plain, "]]>") {
+		t.Fatalf("section plain leaked CDATA close marker: %q", sections[0].Plain)
+	}
+	if !strings.Contains(sections[0].Plain, "A -> B Guide") {
+		t.Fatalf("section plain missing CDATA arrow text: %q", sections[0].Plain)
+	}
+
+	links := extractLinks(body)
+	var sawCode, sawPage, sawRel, sawNest bool
+	for _, l := range links {
+		if strings.Contains(l.href, "sekrit") || strings.Contains(l.href, "CANARYREL1") ||
+			strings.Contains(l.href, "CANARYREL2") || strings.Contains(l.href, "CANARYNEST1") {
+			t.Fatalf("credential canary leaked in link href: %+v", l)
+		}
+		switch {
+		case l.macroType == "code" && l.href == "https://example.invalid/deploy?env=prod":
+			sawCode = true
+		case l.href == "confluence:page:2002" && l.text == "A -> B Guide":
+			sawPage = true
+		case l.href == "/wiki/display/ENG/Home":
+			sawRel = true
+		case l.href == "https://docs.example.invalid/x":
+			sawNest = true
+		}
+	}
+	if !sawCode || !sawPage || !sawRel || !sawNest {
+		t.Fatalf("missing expected links (code=%v page=%v rel=%v nest=%v) in %+v", sawCode, sawPage, sawRel, sawNest, links)
+	}
+}

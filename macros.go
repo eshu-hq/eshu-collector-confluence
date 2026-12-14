@@ -190,6 +190,10 @@ func pageResourceHref(resource *html.Node) string {
 // Confluence targets that carry spaces in titles. Returning "" drops the
 // link at the caller.
 func sanitizeTargetURI(raw string) string {
+	return sanitizeTargetURIDepth(raw, 0)
+}
+
+func sanitizeTargetURIDepth(raw string, depth int) string {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
 		return ""
@@ -210,14 +214,14 @@ func sanitizeTargetURI(raw string) string {
 		parsed.User = nil
 		changed = true
 	}
-	if parsed.Host != "" {
-		if cleaned, pathChanged := scrubPathParams(parsed.Path); pathChanged {
+	if parsed.Path != "" {
+		if cleaned, pathChanged := scrubPathParams(parsed.Path, depth); pathChanged {
 			parsed.Path, parsed.RawPath = cleaned, ""
 			changed = true
 		}
 	}
 	if parsed.RawQuery != "" {
-		if cleaned, queryChanged := scrubRawQuery(parsed.RawQuery); queryChanged {
+		if cleaned, queryChanged := scrubRawQuery(parsed.RawQuery, depth); queryChanged {
 			parsed.RawQuery = cleaned
 			changed = true
 		}
@@ -231,7 +235,7 @@ func sanitizeTargetURI(raw string) string {
 // scrubRawQuery drops credential-carrying pairs from a raw query string.
 // Pairs split on both `&` and `;` (providers and proxies use both as
 // delimiters), so a `;token=...` tail cannot hide behind the `&` parser.
-func scrubRawQuery(rawQuery string) (string, bool) {
+func scrubRawQuery(rawQuery string, depth int) (string, bool) {
 	pairs := strings.Split(strings.ReplaceAll(rawQuery, ";", "&"), "&")
 	kept := make([]string, 0, len(pairs))
 	for _, pair := range pairs {
@@ -239,7 +243,7 @@ func scrubRawQuery(rawQuery string) (string, bool) {
 			continue
 		}
 		key, value, _ := strings.Cut(pair, "=")
-		if credentialPair(key, value) {
+		if credentialPair(key, value, depth) {
 			continue
 		}
 		kept = append(kept, pair)
@@ -250,7 +254,7 @@ func scrubRawQuery(rawQuery string) (string, bool) {
 
 // scrubPathParams drops credential-carrying matrix parameters (`;token=...`)
 // from a hierarchical URL path, keeping every other segment byte-identical.
-func scrubPathParams(path string) (string, bool) {
+func scrubPathParams(path string, depth int) (string, bool) {
 	if !strings.Contains(path, ";") {
 		return path, false
 	}
@@ -265,7 +269,7 @@ func scrubPathParams(path string) (string, bool) {
 		kept = append(kept, parts[0])
 		for _, part := range parts[1:] {
 			key, value, _ := strings.Cut(part, "=")
-			if credentialPair(key, value) {
+			if credentialPair(key, value, depth) {
 				changed = true
 				continue
 			}
@@ -279,7 +283,7 @@ func scrubPathParams(path string) (string, bool) {
 // credentialPair reports whether one query or matrix pair carries a
 // credential: a sensitive key (raw or percent-decoded), a value nesting a
 // credentialed `scheme://user@host` URL, or an email address on either side.
-func credentialPair(key, value string) bool {
+func credentialPair(key, value string, depth int) bool {
 	decodedKey := key
 	if unescaped, err := url.QueryUnescape(key); err == nil {
 		decodedKey = unescaped
@@ -294,12 +298,12 @@ func credentialPair(key, value string) bool {
 	if emailPattern.MatchString(decodedKey) || emailPattern.MatchString(decodedValue) {
 		return true
 	}
-	return valueNestsCredentials(decodedValue)
+	return valueNestsCredentials(decodedValue, depth)
 }
 
-// valueNestsCredentials reports whether a parameter value embeds a URL whose
-// authority carries userinfo (`https://user:pw@host/...`).
-func valueNestsCredentials(value string) bool {
+// valueNestsCredentials reports whether a parameter value embeds a URL carrying
+// userinfo, sensitive query/matrix parameters, fragments, or failing parse.
+func valueNestsCredentials(value string, depth int) bool {
 	idx := strings.Index(value, "://")
 	if idx < 0 {
 		return false
@@ -308,7 +312,14 @@ func valueNestsCredentials(value string) bool {
 	if end := strings.IndexAny(authority, "/?#"); end >= 0 {
 		authority = authority[:end]
 	}
-	return strings.Contains(authority, "@")
+	if strings.Contains(authority, "@") {
+		return true
+	}
+	if depth >= 3 {
+		return true
+	}
+	nested := strings.TrimSpace(value)
+	return sanitizeTargetURIDepth(nested, depth+1) != nested
 }
 
 // isSensitiveQueryKey extends the SDK-shaped sensitive-key pattern with the

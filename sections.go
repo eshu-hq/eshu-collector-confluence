@@ -42,7 +42,7 @@ type pageSection struct {
 // over the raw body. Heading text (page titles included) is redacted before
 // it feeds anchors, source refs, or any emitted heading text.
 func splitSections(body, pageTitle string) []pageSection {
-	root, err := html.Parse(strings.NewReader(body))
+	root, err := html.Parse(strings.NewReader(unescapeCDATA(body)))
 	if err != nil {
 		return []pageSection{{
 			ID: "s1", HeadingText: redactPlainText(pageTitle), Anchor: "body",

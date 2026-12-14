@@ -6,6 +6,7 @@ package confluence
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	stdhtml "html"
 	"net/url"
 	"strings"
 
@@ -28,7 +29,7 @@ type extractedLink struct {
 // exhaust the stack. Links nested inside an ac:link or a structured macro are
 // reported once, by the outermost construct that owns them.
 func extractLinks(body string) []extractedLink {
-	root, err := html.Parse(strings.NewReader(body))
+	root, err := html.Parse(strings.NewReader(unescapeCDATA(body)))
 	if err != nil {
 		return nil
 	}
@@ -110,7 +111,7 @@ func firstResourceNode(node *html.Node) *html.Node {
 // plainText returns the visible text of body with whitespace collapsed. A body
 // the parser rejects is returned unchanged.
 func plainText(body string) string {
-	root, err := html.Parse(strings.NewReader(body))
+	root, err := html.Parse(strings.NewReader(unescapeCDATA(body)))
 	if err != nil {
 		return body
 	}
@@ -327,4 +328,33 @@ func nonEmptyStrings(values ...string) []string {
 		}
 	}
 	return out
+}
+
+// unescapeCDATA rewrites XML `<![CDATA[...]]>` sections into HTML-escaped
+// text before passing storage XHTML to `golang.org/x/net/html`. The HTML5
+// tokenizer otherwise ends bogus comments at the first `>`, truncating CDATA
+// payloads that contain shell redirects, arrows (`->`), or XML snippets.
+func unescapeCDATA(raw string) string {
+	const open, close = "<![CDATA[", "]]>"
+	if !strings.Contains(raw, open) {
+		return raw
+	}
+	var out strings.Builder
+	out.Grow(len(raw))
+	for {
+		start := strings.Index(raw, open)
+		if start < 0 {
+			out.WriteString(raw)
+			return out.String()
+		}
+		out.WriteString(raw[:start])
+		rest := raw[start+len(open):]
+		end := strings.Index(rest, close)
+		if end < 0 {
+			out.WriteString(stdhtml.EscapeString(rest))
+			return out.String()
+		}
+		out.WriteString(stdhtml.EscapeString(rest[:end]))
+		raw = rest[end+len(close):]
+	}
 }
