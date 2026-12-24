@@ -1,98 +1,85 @@
 # Concepts: how the Confluence collector works
 
-One run reads one Confluence space or one root page tree as a single
-snapshot. Payloads go through the published `sdk/go/factschema`
-encoders, and the same four kinds also come from Eshu's Git
-documentation path, so readers of the data don't need to change when
-you switch the source.
+One claim reads one Confluence space, one root page tree, or a discovered set of
+spaces as a single snapshot. Payloads are encoded with
+`github.com/eshu-hq/eshu-sdk/factschema`, emitting the same four source-neutral
+documentation kinds as Eshu's Git documentation path so downstream queries stay
+source-agnostic.
 
-Access stays cautious on purpose. Confluence page restrictions aren't
-collected, so access is reported as `partial` and is never upgraded to
-allowed. Stored keys match the built-in collector byte for byte; the
-fact ID doesn't, because the host builds the final envelope (the
-wrapper Eshu stores). Recorded fixtures prove the match, and
-`testdata/README.md` lists every deliberate difference if you want the
-fine print.
+Confluence page restrictions are not collected, so `acl_summary` is always
+reported as `partial` (`credential_viewable`) and never upgraded to full access
+truth. Fact stable keys match Eshu's built-in Confluence collector; envelope
+`FactID` values are minted by the component host. Recorded fixtures in
+`testdata/` verify parity and document intentional differences in
+[testdata/README.md](../../testdata/README.md).
 
-Errors, statuses, and logs carry only a class, a status code, and
-counts. They never carry a token, web address, page ID, title, or any
-page content.
+Errors, status rows, and stderr lines carry only bounded failure classes, HTTP
+status classes, and request counts — never a token, URL, page ID, title, or
+page body.
 
-## Four kinds of fact
+## Four documentation fact kinds
 
-The full table lives in the [facts reference](../reference/facts.md) and mirrors `manifest.yaml`. The manifest wins if the two ever
-disagree, so update them together in the same change. All four carry
-confidence `observed`, meaning Eshu saw the source directly.
+The emitted kinds and schema versions are listed in the
+[facts reference](../reference/facts.md) and declared in
+[manifest.yaml](../../manifest.yaml). All four carry `observed` source
+confidence under component `dev.eshu.collector.confluence` (`0.1.0`, collector
+kind `documentation`, compatible core `>=0.0.5 <0.2.0`, protocol
+`collector-sdk/v1alpha1` over the `process` adapter).
 
+## Claim lifecycle
 
-Behind the table sits component `dev.eshu.collector.confluence`,
-version `0.1.0`, collector kind `documentation`. It declares support
-for Eshu core `>=0.0.5 <0.2.0` and speaks `collector-sdk/v1alpha1`
-over the process adapter.
+```mermaid
+sequenceDiagram
+  participant H as Eshu host
+  participant C as eshu-collector-confluence
+  participant S as Confluence Cloud REST v2
+  H->>C: bounded claim + config on stdin
+  C->>C: validate config and resolve env credentials
+  C->>S: GET spaces, page listings, and page details
+  S-->>C: space and page JSON
+  C->>C: extract sections and links, count skipped pages
+  C-->>H: single Result JSON on stdout
+  H->>H: validate contract/grants and commit or record failure class
+```
 
-## The shape of a run
+Each run ends in one of four SDK states: `complete`, `partial` (some pages or
+spaces were skipped and counted in `warning_count`), `retryable`, or
+`terminal`. Every claim reads the full configured scope and stamps a
+`freshness_hint` digest over all emitted facts; Eshu core skips storing a
+duplicate snapshot when the hint matches the active generation. The collector
+never returns `unchanged` because the host does not pass the prior generation's
+hint on the claim. Failure classes are listed in [operate](../guides/operate.md).
 
-The host sends one claim, the collector refuses bad config or missing
-credentials before it touches Confluence, walks the whole scope,
-builds one snapshot, and returns it for the host to validate and
-commit. The pictures are the
-[system context](../diagrams/README.md#system-context) and the
-[claim lifecycle](../diagrams/README.md#claim-lifecycle).
+## Scope identity and producer grants
 
-A run ends as `complete`, `partial` (some pages were skipped and
-counted as warnings), `retryable` (try again later), or `terminal`
-(stop until a person fixes something). Each claim still reads the
-whole scope, even if nothing changed; the result carries a freshness
-hint (a digest of every fact returned) and Eshu skips storing a
-snapshot whose hint matches the current one. It never returns
-`unchanged`, because the host sends no earlier snapshot to compare
-with. Every failure class behind `retryable` and `terminal` is
-listed in [operate](../guides/operate.md).
+Set `host.scope.id` to `doc-source:confluence:<lower-case host>:<space id>` so
+stored documentation keeps the same scope identity as the built-in collector
+(in page-tree mode, use the space ID of the first page read). See the
+[configuration reference](../reference/configuration.md) for discovery-mode
+source IDs.
 
-## Identity when you switch, and grants
+Because all four emitted kinds are core-owned (unnamespaced), Eshu core requires
+an active producer grant per kind before installing or accepting facts from this
+component. Grants bind to `collector_kind` (`documentation`) rather than a
+single space, so one set of four grants covers every activation. See
+[grant.example.json](../../grant.example.json) and record each grant with:
 
-Set `host.scope.id` to the ID the built-in collector used,
-`doc-source:confluence:<lower-case host>:<space id>`, so stored
-documentation continues under the same identity after a switch. In
-page-tree mode that ID carries the space ID of the first page read.
-The config reference has the details.
+```bash
+eshu component grant dev.eshu.collector.confluence --version 0.1.0 --kind <kind> --schema-version <v> --scope documentation --expires-in <duration>
+```
 
-All four kinds belong to Eshu core, so core has to grant each kind
-before the component installs. A grant is written permission to
-publish that kind. Grants are tied to the collector kind
-(`documentation`), not to one space, so one grant set covers every
-setup you run. `grant.example.json` lists the four, and you record
-each with `eshu component grant dev.eshu.collector.confluence --version 0.1.0 --kind <kind> --schema-version <v> --scope documentation --expires-in <duration>`.
+## Operational limits and package boundaries
 
-## Honest limits worth knowing upfront
-
-An empty or much smaller snapshot can't yet replace the current one on
-request. Setting `attestation.allow_empty_successor: true` stamps
-`trusted_deletion` on the result generation, but only when the result
-is `complete`: partial and truncated reads never stamp it, because
-their missing pages are read failures, not deletions. With the setting
-off, Eshu's safety check refuses such a snapshot, as it does for any
-collector.
-
-`eshu component inspect` and `verify` judge this manifest once the
-four grants are recorded. `eshu component conform` still refuses these
-core kinds in the published SDK harness, even with grants; tests here
-(`TestFixturesPassTheHostChecks`) run the same checks the host runs
-when facts are emitted, so you're not left guessing.
-
-And a few firm lines: it never writes to Confluence and never stores
-anything itself. It never imports Eshu core internals or another
-collector (`boundary_test.go` fails the build if that changes), using
-only the published SDK modules, the standard library,
-`golang.org/x/net/html`, and YAML parsing. Tokens, page titles, page
-IDs, and page content never land in errors, logs, or status messages.
-Two helper folders (`internal/stableid`, `internal/httpx`) copy
-built-in helpers a standalone repo can't import yet; they'll be
-replaced when shared SDK helpers are published.
-
-## Pictures
-
-The diagrams for this page (system context and claim lifecycle) live
-in one place: [diagrams](../diagrams/README.md#system-context) and
-[the claim lifecycle](../diagrams/README.md#claim-lifecycle). Each
-one has a short text version next to it.
+- **Empty-successor protection**: Setting `attestation.allow_empty_successor: true`
+  stamps `generation.trusted_deletion` on `complete` snapshots only; `partial`
+  and truncated reads never stamp it because missing pages reflect read skips
+  rather than authoritative deletions.
+- **Conformance checks**: `eshu component inspect` and `verify` accept this
+  manifest once producer grants are recorded. The standalone
+  `conformance.Run` SDK harness rejects unnamespaced core kinds because it has
+  no grant store; `TestFixturesPassTheHostChecks` runs the exact contract and
+  payload-schema validation the host performs.
+- **Import and data boundaries**: The collector issues `GET` requests only,
+  persists no local state, and imports only `github.com/eshu-hq/eshu-sdk/*`,
+  the Go standard library, `golang.org/x/net/html`, and `gopkg.in/yaml.v3`
+  (enforced by `boundary_test.go`).

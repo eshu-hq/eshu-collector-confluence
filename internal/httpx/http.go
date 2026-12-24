@@ -16,8 +16,6 @@ const defaultHTTPTimeout = 30 * time.Second
 
 // ParseBaseURL validates a provider base URL without checking credentials.
 // It rejects a missing scheme or host and any embedded userinfo.
-//
-// TODO(eshu-hq/eshu#8851): replace with the published eshu-sdk helper.
 func ParseBaseURL(provider string, rawURL string) (*url.URL, error) {
 	base, err := url.Parse(strings.TrimRight(strings.TrimSpace(rawURL), "/"))
 	if err != nil {
@@ -33,8 +31,6 @@ func ParseBaseURL(provider string, rawURL string) (*url.URL, error) {
 }
 
 // DefaultClient returns the default bounded collector HTTP client.
-//
-// TODO(eshu-hq/eshu#8851): replace with the published eshu-sdk helper.
 func DefaultClient(timeout time.Duration) *http.Client {
 	if timeout <= 0 {
 		timeout = defaultHTTPTimeout
@@ -44,8 +40,6 @@ func DefaultClient(timeout time.Duration) *http.Client {
 
 // ParseRetryAfter parses a Retry-After seconds or HTTP-date header value
 // against now. It returns zero for an empty, malformed, or elapsed value.
-//
-// TODO(eshu-hq/eshu#8851): replace with the published eshu-sdk helper.
 func ParseRetryAfter(raw string, now time.Time) time.Duration {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {

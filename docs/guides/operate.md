@@ -14,17 +14,14 @@ the useful signal is the status row in each result.
 | `complete` or `partial` | `fact_count`, `source_latency_ms`, and for partial runs `partial` plus `warning_count` |
 | `retryable` or `terminal` | `failure_class`, `retry_after_seconds` (retryable only), and `source_latency_ms` |
 
-On current Eshu `main`, the worker also records each result as
-`eshu_dp_component_extension_*` metrics and one
-`component extension result` log line, and it honours
-`retry_after_seconds` (capped at one hour, never below the poll
-interval). Until a release carries that recording, only the failure
-class reaches the work item. The binary also writes
-`collector health` and `collector detail` debug lines to stderr for
-local runs (request counts and the exact config problem); the host
-doesn't surface them. This collector emits no metrics or traces of its
-own: the manifest declares `eshu_dp_confluence_collector_`, but
-nothing emits under it.
+The Eshu worker records each result under `eshu_dp_component_extension_*`
+metrics and a `component extension result` log line, and honours
+`retry_after_seconds` (capped at one hour, never below the poll interval). The
+binary also writes `collector health` and `collector detail` debug lines to
+`stderr` for local runs (request counts and configuration error details); the
+host records only stderr byte size. This collector emits no direct metrics or
+traces of its own (`manifest.yaml` reserves the
+`eshu_dp_confluence_collector_` prefix).
 
 ## Every way a claim can end
 

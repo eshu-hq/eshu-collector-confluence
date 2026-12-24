@@ -105,9 +105,8 @@ Atlassian does not spell out the join rule. With `base` holding `/wiki` and
 `webui` a root-relative path, only the joined form names the page; RFC
 resolution yields a URL without the context path. `weburi_test.go` pins the
 rule with a table and with `testdata/cloud/page-by-id.json`, a Cloud-shaped
-page response with synthetic values. No live tenant was read: that is
-NOT_CHECKED, and the claim rests on the documented shape
-([eshu-hq/eshu#8913](https://github.com/eshu-hq/eshu/issues/8913)).
+page response with synthetic values; no live tenant was read, so this rule
+rests on the documented response shape above.
 
 `parity_test.go` keeps the goldens as the in-tree collector recorded them. For
 each page whose recorded `webui` is root-relative under a base with a path, it
