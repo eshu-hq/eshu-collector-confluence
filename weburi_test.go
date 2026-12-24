@@ -17,7 +17,7 @@ import (
 // browsable URL. Confluence Cloud documents `_links.base` as the site URL with
 // the /wiki context path and `_links.webui` as a root-relative path, so the two
 // are concatenated; RFC 3986 resolution would replace the base path and drop
-// /wiki (eshu-hq/eshu#8913).
+// /wiki.
 func TestCanonicalURIJoinsTheWebUILinkToItsBase(t *testing.T) {
 	t.Parallel()
 
