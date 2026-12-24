@@ -21,7 +21,7 @@ import (
 	"os"
 	"time"
 
-	confluence "github.com/eshu-hq/eshu-collector-confluence"
+	"github.com/eshu-hq/eshu-collector-confluence/internal/collector"
 )
 
 func main() {
@@ -60,16 +60,16 @@ func run(
 // lines are a debug aid for local runs: operators read the status rows in the
 // result.
 func runStdio(ctx context.Context, stdin io.Reader, stdout io.Writer, stderr io.Writer, getenv func(string) string) error {
-	request, err := confluence.DecodeRequest(stdin)
+	request, err := collector.DecodeRequest(stdin)
 	if err != nil {
 		return err
 	}
 	startedAt := time.Now()
-	handled, err := confluence.Handle(ctx, request, confluence.HandleOptions{Getenv: getenv})
+	handled, err := collector.Handle(ctx, request, collector.HandleOptions{Getenv: getenv})
 	if err != nil {
 		return err
 	}
-	if line, err := confluence.HealthLine(handled, time.Since(startedAt)); err == nil {
+	if line, err := collector.HealthLine(handled, time.Since(startedAt)); err == nil {
 		// Best-effort debug aid; a stderr write failure must not fail the claim.
 		_, _ = fmt.Fprintf(stderr, "collector health: %s\n", line)
 	}

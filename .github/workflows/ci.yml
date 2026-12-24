@@ -34,10 +34,10 @@
 #   testdata/**       fixtures_test.go, parity_test.go, weburi_test.go
 #   **/*.json         grant_test.go (grant.example.json),
 #                     parity/conformance (testdata/**/*.json)
-#   **/*.yaml|yml     manifest_test.go + manifest.go go:embed (manifest.yaml),
+#   **/*.yaml|yml     manifest_test.go + manifest_embed.go go:embed (manifest.yaml),
 #                     configexample_test.go (config.example.yaml),
 #                     release_workflow_test.go (.github/workflows/release.yml)
-#   manifest.yaml     manifest.go go:embed, manifest_test.go, seed --image-ref
+#   manifest.yaml     manifest_embed.go go:embed, manifest_test.go, seed --image-ref
 #   *.example.*       configexample_test.go, grant_test.go
 # Shell: scripts/run-conformance.sh is a local helper no test executes, so a
 # shell-only PR runs shell only (no test).
@@ -210,7 +210,7 @@ jobs:
       run-test: ${{ needs.changes.outputs.run-test == 'true' }}
       run-race: ${{ needs.changes.outputs.run-race == 'true' }}
       run-boundary: ${{ needs.changes.outputs.run-boundary == 'true' }}
-      boundary-command: go test -count=1 -run 'TestImportBoundary|TestGoMod' .
+      boundary-command: go test -count=1 -run 'TestImportBoundary|TestGoMod' ./internal/collector
       run-shell: ${{ needs.changes.outputs.run-shell == 'true' }}
       run-image: ${{ needs.changes.outputs.run-image == 'true' }}
       image-tag: eshu-collector-confluence:ci

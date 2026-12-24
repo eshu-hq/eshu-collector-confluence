@@ -3,3 +3,4 @@
 testdata/golden
 *.test
 collector
+**/*_test.go
