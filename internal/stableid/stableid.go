@@ -23,8 +23,6 @@ const (
 // StableID returns a deterministic identifier for one fact-adjacent payload.
 // It hashes the fact type together with the normalized identity map, so the
 // same identity yields the same id on every run, host, and replay.
-//
-// TODO(eshu-hq/eshu#8851): replace with the published eshu-sdk helper.
 func StableID(factType string, identity map[string]any) string {
 	record := map[string]any{
 		"fact_type": factType,

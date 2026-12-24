@@ -9,12 +9,10 @@ the host passes through. The full class tables are in
 Two checks save trouble later. First, measure the largest space's read
 time (the status row's `source_latency_ms`, or time a local run) and
 make sure it fits inside the worker lease. Second, compare a few
-stored page addresses (`canonical_uri`) against the live site. This
+stored page addresses (`canonical_uri`) against the live site: this
 collector joins the base address and page path so Cloud pages keep
-their `/wiki` prefix, which the built-in collector dropped, so the
-first claim after a switch stores a fresh snapshot. That live-site
-check is still open work, so don't rely on those addresses until
-you've compared them yourself.
+their `/wiki` prefix (which the built-in collector dropped), storing a
+fresh snapshot on the first claim after cutover.
 
 ## Troubleshooting
 

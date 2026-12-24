@@ -1,14 +1,15 @@
 # Reference
 
-The exact, checkable bits. If prose elsewhere and this section ever
-disagree, trust `manifest.yaml` and `go.mod` first, then fix the
-prose.
+Exact configuration, authentication, and emitted-fact contracts. When prose
+disagrees with `manifest.yaml` or `go.mod`, treat the checked-in manifest and
+module file as authoritative.
 
-| Page | What's in it |
+| Page | Summary |
 | --- | --- |
-| [Configuration](configuration.md) | Every setting, credentials, limits, identity on a switch, and the exact version pins |
-| [Facts](facts.md) | The four fact kinds, schemas, and confidence, mirroring the manifest |
+| [Configuration](configuration.md) | Settings, Confluence Cloud v2 credentials and scopes, limits, scope identity, and module pins |
+| [Facts](facts.md) | The four documentation fact kinds, schema versions, and confidence |
 
-Related: [example config](../../config.example.yaml),
-[manifest](../../manifest.yaml),
-[grant requests](../../grant.example.json).
+Related: [config.example.yaml](../../config.example.yaml),
+[request.example.json](../../request.example.json),
+[manifest.yaml](../../manifest.yaml),
+[grant.example.json](../../grant.example.json).
