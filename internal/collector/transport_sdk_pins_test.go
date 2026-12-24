@@ -40,15 +40,19 @@ func TestSDKParseBaseURLKeepsTheCopiedHelperContract(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]struct {
-		raw     string
-		wantErr string
+		raw            string
+		wantErr        string
+		wantInvalidURL bool
 	}{
-		"https host":  {raw: "https://confluence.example.invalid/wiki/"},
-		"no scheme":   {raw: "confluence.example.invalid", wantErr: "must include scheme and host"},
-		"no host":     {raw: "https://", wantErr: "must include scheme and host"},
-		"userinfo":    {raw: "https://user:secret@confluence.example.invalid", wantErr: "must not include credentials"},
-		"unparseable": {raw: "https://confluence.example.invalid:bad port", wantErr: "malformed URL"},
-		"ftp":         {raw: "ftp://confluence.example.invalid", wantErr: "must use http or https"},
+		"https host":                {raw: "https://confluence.example.invalid/wiki/"},
+		"no scheme":                 {raw: "confluence.example.invalid", wantErr: "must include scheme and host"},
+		"no host":                   {raw: "https://", wantErr: "must include scheme and host"},
+		"userinfo":                  {raw: "https://user:SUPERSECRET@confluence.example.invalid", wantErr: "must not include credentials"},
+		"unparseable":               {raw: "https://confluence.example.invalid:bad port", wantErr: "malformed URL", wantInvalidURL: true},
+		"unparseable with userinfo": {raw: "https://user:SUPERSECRET@bad host/", wantErr: "malformed URL", wantInvalidURL: true},
+		"unparseable port userinfo": {raw: "https://user:SUPERSECRET@confluence.example.invalid:bad port", wantErr: "malformed URL", wantInvalidURL: true},
+		"ftp":                       {raw: "ftp://confluence.example.invalid", wantErr: "must use http or https"},
+		"ftp with userinfo":         {raw: "ftp://user:SUPERSECRET@confluence.example.invalid", wantErr: "must use http or https"},
 	}
 	for name, tc := range cases {
 		base, err := transport.ParseBaseURL("confluence", tc.raw)
@@ -62,12 +66,12 @@ func TestSDKParseBaseURLKeepsTheCopiedHelperContract(t *testing.T) {
 			t.Errorf("%s: ParseBaseURL() error = %v, want containing %q", name, err, tc.wantErr)
 			continue
 		}
-		if strings.Contains(err.Error(), "secret") {
+		if tc.wantInvalidURL && !errors.Is(err, transport.ErrInvalidBaseURL) {
+			t.Errorf("%s: error = %v, want ErrInvalidBaseURL on the chain", name, err)
+		}
+		if strings.Contains(err.Error(), "user") || strings.Contains(err.Error(), "SUPERSECRET") {
 			t.Errorf("%s: error %q leaked the credential", name, err)
 		}
-	}
-	if _, err := transport.ParseBaseURL("confluence", "https://x:bad port"); !errors.Is(err, transport.ErrInvalidBaseURL) {
-		t.Errorf("unparseable URL error = %v, want ErrInvalidBaseURL on the chain", err)
 	}
 }
 
