@@ -11,7 +11,7 @@ make ci   # lint + test + race; the full local check CI runs
 Tests use local test servers and recorded fixtures only, so no test
 reaches a real Confluence site. Saved check files in
 `testdata/conformance/*.json` are generated; refresh them with
-`UPDATE_CONFORMANCE_FIXTURES=1 go test -run TestConformanceFixturesAreCurrent .`.
+`UPDATE_CONFORMANCE_FIXTURES=1 go test -run TestConformanceFixturesAreCurrent ./internal/collector`.
 
 Releases run from `.github/workflows/release.yml` on every push to
 `main` and on `v*` tags. Each run re-runs vet and race tests, builds

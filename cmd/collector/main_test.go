@@ -15,7 +15,7 @@ import (
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 
-	confluence "github.com/eshu-hq/eshu-collector-confluence"
+	"github.com/eshu-hq/eshu-collector-confluence/internal/collector"
 )
 
 const secret = "cmd-canary-token-42"
@@ -48,16 +48,16 @@ func confluenceStub(t *testing.T) *httptest.Server {
 
 func requestJSON(t *testing.T, baseURL string) string {
 	t.Helper()
-	request := confluence.Request{
+	request := collector.Request{
 		ProtocolVersion: sdk.ProtocolVersionV1Alpha1,
 		Claim: sdk.Claim{
-			ComponentID: confluence.ComponentID, InstanceID: "confluence-eng", CollectorKind: confluence.CollectorKind,
-			SourceSystem: confluence.SourceSystem,
+			ComponentID: collector.ComponentID, InstanceID: "confluence-eng", CollectorKind: collector.CollectorKind,
+			SourceSystem: collector.SourceSystem,
 			Scope:        sdk.Scope{ID: "doc-source:confluence:confluence.example.invalid:12345", Kind: "documentation_source"},
 			SourceRunID:  "component-generation:abc", GenerationID: "component-generation:abc", WorkItemID: "component-work:abc",
 			FencingToken: "7", Attempt: 1, Deadline: time.Now().Add(time.Hour), ConfigHandle: "component-config:confluence",
 		},
-		Contract: confluence.Contract(),
+		Contract: collector.Contract(),
 		Config:   map[string]any{"source": map[string]any{"base_url": baseURL + "/wiki", "space_id": "12345"}},
 	}
 	raw, err := json.Marshal(request)
@@ -93,7 +93,7 @@ func TestRunStdioWritesExactlyOneResultToStdout(t *testing.T) {
 	if result.State != sdk.ResultComplete {
 		t.Fatalf("State = %q, want complete", result.State)
 	}
-	if _, err := sdk.NewValidator(confluence.Contract()).ValidateResult(result); err != nil {
+	if _, err := sdk.NewValidator(collector.Contract()).ValidateResult(result); err != nil {
 		t.Fatalf("ValidateResult() error = %v", err)
 	}
 	if !strings.Contains(stderr.String(), "collector health:") {
@@ -117,7 +117,7 @@ func TestRunStdioReportsMissingCredentialsAsAResult(t *testing.T) {
 	if err := json.Unmarshal(stdout.Bytes(), &result); err != nil {
 		t.Fatalf("stdout is not an SDK result: %v", err)
 	}
-	if result.State != sdk.ResultTerminal || result.Statuses[0].FailureClass != confluence.FailureMissingCredentials {
+	if result.State != sdk.ResultTerminal || result.Statuses[0].FailureClass != collector.FailureMissingCredentials {
 		t.Fatalf("result = %q %#v, want terminal missing-credentials", result.State, result.Statuses)
 	}
 	if !strings.Contains(stderr.String(), "ESHU_CONFLUENCE_API_TOKEN") {
