@@ -6,6 +6,8 @@ package stableid
 import (
 	"testing"
 	"time"
+
+	"github.com/eshu-hq/eshu-sdk/factschema/identity"
 )
 
 // The golden values below were computed from the in-tree functions
@@ -41,7 +43,7 @@ func TestStableKeysMatchInTreeGoldens(t *testing.T) {
 			DocumentID: "doc:confluence:1001", RevisionID: "3", SectionID: "body", LinkID: "link:2",
 			TargetURI: "confluence:page:2002",
 		}), "8db2de552dfa110587f4130059b97986a1709cecea6f65ad9c99fe3e33c6d7a6"},
-		{"generic mixed identity", StableID("ParityProbe", map[string]any{
+		{"generic mixed identity", identity.StableID("ParityProbe", map[string]any{
 			"when":   time.Date(2026, 10, 1, 12, 30, 0, 123456789, time.FixedZone("x", 3600)),
 			"nested": map[string]any{"k": []any{"a", 1, true, map[string]any{"z": nil}}},
 			"strs":   []string{"b", "a"},

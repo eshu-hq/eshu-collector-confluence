@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/eshu-hq/eshu-collector-confluence/internal/httpx"
+	"github.com/eshu-hq/eshu-sdk/collector/transport"
 )
 
 const (
@@ -72,7 +72,7 @@ type HTTPClient struct {
 
 // NewHTTPClient creates a read-only Confluence HTTP client.
 func NewHTTPClient(config HTTPClientConfig) (*HTTPClient, error) {
-	baseURL, err := httpx.ParseBaseURL("confluence", config.BaseURL)
+	baseURL, err := transport.ParseBaseURL("confluence", config.BaseURL)
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +86,7 @@ func NewHTTPClient(config HTTPClientConfig) (*HTTPClient, error) {
 	}
 	client := config.HTTP
 	if client == nil {
-		client = httpx.DefaultClient(defaultHTTPTimeout)
+		client = transport.DefaultHTTPClient(defaultHTTPTimeout)
 		client.CheckRedirect = sameHostRedirects(baseURL)
 	}
 	maxBytes := config.MaxResponseBytes
@@ -205,7 +205,7 @@ func (c *HTTPClient) transportError(ctx context.Context, err error) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	if httpx.IsTransientTransportError(ctx, err) {
+	if transport.IsTransientTransportError(ctx, err) {
 		return providerError{class: FailureTransport, retryable: true, cause: err}
 	}
 	return providerError{class: FailureConnectionFailed, cause: err}
@@ -244,7 +244,7 @@ func isRetryableServerStatus(status int) bool {
 }
 
 func (c *HTTPClient) retryAfter(resp *http.Response) time.Duration {
-	delay := httpx.ParseRetryAfter(resp.Header.Get("Retry-After"), c.clock())
+	delay := transport.ParseRetryAfter(resp.Header.Get("Retry-After"), c.clock())
 	if delay > maxRetryAfter {
 		return maxRetryAfter
 	}

@@ -6,6 +6,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	sdkseed "github.com/eshu-hq/eshu-sdk/collector/seed"
 
 	confluence "github.com/eshu-hq/eshu-collector-confluence"
 )
@@ -27,6 +29,19 @@ func writeSource(t *testing.T, content string) string {
 		t.Fatal(err)
 	}
 	return path
+}
+
+// seedInto drives the shared SDK installer the way runSeed does and reports
+// "updated" when either file changed and "unchanged" otherwise.
+func seedInto(dest, source string, manifest []byte) (string, error) {
+	report, err := sdkseed.Install(sdkseed.Options{Dest: dest, ExecutablePath: source, Manifest: manifest})
+	if err != nil {
+		return "", err
+	}
+	if report.BinaryChanged || report.ManifestChanged {
+		return "updated", nil
+	}
+	return "unchanged", nil
 }
 
 func TestSeedWritesTheBinaryAndTheEmbeddedManifest(t *testing.T) {
@@ -143,9 +158,9 @@ func TestSeedFailureLeavesNoPartialFiles(t *testing.T) {
 func TestSeedPinsTheManifestToADigestPinnedImageRef(t *testing.T) {
 	t.Parallel()
 
-	pinned, err := pinManifestImage(confluence.ManifestYAML, pinnedRef)
+	pinned, err := sdkseed.ManifestFor(confluence.ManifestYAML, pinnedRef)
 	if err != nil {
-		t.Fatalf("pinManifestImage() error = %v", err)
+		t.Fatalf("sdkseed.ManifestFor() error = %v", err)
 	}
 	if !strings.Contains(string(pinned), "image: "+pinnedRef+"\n") || strings.Contains(string(pinned), "sha256:0000") {
 		t.Fatalf("manifest not pinned:\n%s", pinned)
@@ -153,13 +168,17 @@ func TestSeedPinsTheManifestToADigestPinnedImageRef(t *testing.T) {
 	if len(strings.Split(string(pinned), "\n")) != len(strings.Split(string(confluence.ManifestYAML), "\n")) {
 		t.Error("pinning changed the line count of the manifest")
 	}
+	// An empty reference means "do not stamp": the manifest comes back as is.
+	if unstamped, err := sdkseed.ManifestFor(confluence.ManifestYAML, ""); err != nil || !bytes.Equal(unstamped, confluence.ManifestYAML) {
+		t.Errorf("ManifestFor(empty) = err %v, changed %t, want the manifest untouched", err, !bytes.Equal(unstamped, confluence.ManifestYAML))
+	}
 	for _, bad := range []string{
 		"ghcr.io/eshu-hq/eshu-collector-confluence:latest", "ghcr.io/eshu-hq/eshu-collector-confluence@sha256:abc",
-		"ghcr.io/eshu-hq/eshu-collector-confluence@sha256:" + strings.Repeat("G", 64), "", "has space@sha256:" + strings.Repeat("a", 64),
+		"ghcr.io/eshu-hq/eshu-collector-confluence@sha256:" + strings.Repeat("G", 64), "has space@sha256:" + strings.Repeat("a", 64),
 		pinnedRef + "\nmalicious: true",
 	} {
-		if _, err := pinManifestImage(confluence.ManifestYAML, bad); err == nil {
-			t.Errorf("pinManifestImage(%q) error = nil, want a refusal", bad)
+		if _, err := sdkseed.ManifestFor(confluence.ManifestYAML, bad); !errors.Is(err, sdkseed.ErrInvalidImageRef) {
+			t.Errorf("sdkseed.ManifestFor(%q) error = %v, want ErrInvalidImageRef", bad, err)
 		}
 	}
 }
@@ -178,8 +197,8 @@ func TestRunSeedReadsTheFlagAndTheEnvironmentVariable(t *testing.T) {
 		"flag":           {args: []string{"--image-ref", pinnedRef}, wantRef: pinnedRef},
 		"env":            {env: map[string]string{"COLLECTOR_IMAGE_REF": envPinned}, wantRef: envPinned},
 		"flag beats env": {args: []string{"--image-ref", pinnedRef}, env: map[string]string{"COLLECTOR_IMAGE_REF": envPinned}, wantRef: pinnedRef},
-		"bad ref":        {args: []string{"--image-ref", "ghcr.io/x:latest"}, wantErr: "digest-pinned"},
-		"bad env ref":    {env: map[string]string{"COLLECTOR_IMAGE_REF": "x"}, wantErr: "digest-pinned"},
+		"bad ref":        {args: []string{"--image-ref", "ghcr.io/x:latest"}, wantErr: "image reference must be"},
+		"bad env ref":    {env: map[string]string{"COLLECTOR_IMAGE_REF": "x"}, wantErr: "image reference must be"},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -200,7 +219,7 @@ func TestRunSeedReadsTheFlagAndTheEnvironmentVariable(t *testing.T) {
 			if !strings.Contains(string(manifest), tt.wantRef) {
 				t.Errorf("manifest image row lacks %q", tt.wantRef)
 			}
-			if !strings.Contains(stdout.String(), "seeded collector and manifest.yaml") {
+			if !strings.Contains(stdout.String(), "seeded collector sha256:") {
 				t.Errorf("stdout = %q", stdout.String())
 			}
 		})
