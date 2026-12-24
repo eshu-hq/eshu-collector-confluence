@@ -14,6 +14,7 @@ import (
 	"time"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	"github.com/eshu-hq/eshu-sdk/collector/stdio"
 )
 
 // maxRequestBytes bounds the request document read from stdin. A host request
@@ -80,8 +81,8 @@ type Handled struct {
 // unsupported protocol or an incomplete claim) returns an error; every other
 // outcome, including a bad activation config, is a result the host records.
 func Handle(ctx context.Context, request Request, options HandleOptions) (Handled, error) {
-	if strings.TrimSpace(request.ProtocolVersion) != sdk.ProtocolVersionV1Alpha1 {
-		return Handled{}, fmt.Errorf("protocol_version %q is unsupported", request.ProtocolVersion)
+	if err := stdio.RequireProtocol(request.ProtocolVersion, sdk.ProtocolVersionV1Alpha1); err != nil {
+		return Handled{}, err
 	}
 	if err := validateClaim(request.Claim); err != nil {
 		return Handled{}, err

@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eshu-hq/eshu-collector-confluence/internal/httpx"
+	"github.com/eshu-hq/eshu-sdk/collector/transport"
 )
 
 const (
@@ -161,7 +161,7 @@ func parseSource(cfg *Config, source map[string]any) error {
 	if baseURL == "" {
 		return invalid("source.base_url is required")
 	}
-	parsed, err := httpx.ParseBaseURL("confluence", baseURL)
+	parsed, err := transport.ParseBaseURL("confluence", baseURL)
 	if err != nil {
 		return invalid("source.base_url is invalid: %v", err)
 	}

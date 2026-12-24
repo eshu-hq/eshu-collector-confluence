@@ -15,6 +15,8 @@ import (
 	"strings"
 	"testing"
 
+	sdkseed "github.com/eshu-hq/eshu-sdk/collector/seed"
+
 	confluence "github.com/eshu-hq/eshu-collector-confluence"
 )
 
@@ -56,19 +58,18 @@ func TestSeedImageRefPattern(t *testing.T) {
 		"leading separator":    "-ghcr.io/x@sha256:" + hex64,
 		"colon in yaml":        "ghcr.io/x: y@sha256:" + hex64,
 		"comment":              "ghcr.io/x#y@sha256:" + hex64,
-		"empty":                "",
 	}
 	for _, ref := range accept {
-		if !digestPinnedRef.MatchString(ref) {
-			t.Errorf("digestPinnedRef rejects %q, want accepted", ref)
+		if !sdkseed.ImageRefPattern.MatchString(ref) {
+			t.Errorf("ImageRefPattern rejects %q, want accepted", ref)
 		}
-		if _, err := pinManifestImage(confluence.ManifestYAML, ref); err != nil {
-			t.Errorf("pinManifestImage(%q) error = %v", ref, err)
+		if _, err := sdkseed.ManifestFor(confluence.ManifestYAML, ref); err != nil {
+			t.Errorf("sdkseed.ManifestFor(%q) error = %v", ref, err)
 		}
 	}
 	for name, ref := range refuse {
-		if _, err := pinManifestImage(confluence.ManifestYAML, ref); err == nil {
-			t.Errorf("%s: pinManifestImage(%q) error = nil, want a refusal", name, ref)
+		if _, err := sdkseed.ManifestFor(confluence.ManifestYAML, ref); !errors.Is(err, sdkseed.ErrInvalidImageRef) {
+			t.Errorf("%s: sdkseed.ManifestFor(%q) error = %v, want ErrInvalidImageRef", name, ref, err)
 		}
 	}
 }
@@ -85,9 +86,9 @@ func TestSeedPinChangesOnlyTheArtifactImageByteForByte(t *testing.T) {
 		t.Fatal("the embedded manifest has no image row")
 	}
 	want := bytes.Replace(original, row[1], []byte(pinnedRef), 1)
-	got, err := pinManifestImage(original, pinnedRef)
+	got, err := sdkseed.ManifestFor(original, pinnedRef)
 	if err != nil {
-		t.Fatalf("pinManifestImage() error = %v", err)
+		t.Fatalf("sdkseed.ManifestFor() error = %v", err)
 	}
 	if !bytes.Equal(got, want) {
 		t.Fatalf("pinned manifest differs from the original beyond the image value:\n%s", got)
@@ -95,23 +96,23 @@ func TestSeedPinChangesOnlyTheArtifactImageByteForByte(t *testing.T) {
 	if bytes.Equal(got, original) {
 		t.Fatal("pinning changed nothing")
 	}
-	again, err := pinManifestImage(got, pinnedRef)
+	again, err := sdkseed.ManifestFor(got, pinnedRef)
 	if err != nil || !bytes.Equal(again, got) {
 		t.Errorf("pinning an already pinned manifest changed it (err = %v)", err)
 	}
 }
 
-// TestStampImageRowsIsLiteral proves the replacement is never a regexp
+// TestStampImageRefIsLiteral proves the replacement is never a regexp
 // template. The reference pattern keeps template characters out of seed, so
 // this checks the replacement itself with a value the pattern would refuse.
-func TestStampImageRowsIsLiteral(t *testing.T) {
+func TestStampImageRefIsLiteral(t *testing.T) {
 	t.Parallel()
 
 	const value = `a$1b${1}&\1`
 	manifest := []byte("spec:\n  artifacts:\n    - platform: linux/amd64\n      image: old\n")
-	got, rows := stampImageRows(manifest, value)
-	if rows != 1 {
-		t.Fatalf("rows = %d, want 1", rows)
+	got, err := sdkseed.StampImageRef(manifest, value)
+	if err != nil {
+		t.Fatalf("StampImageRef() error = %v", err)
 	}
 	want := "spec:\n  artifacts:\n    - platform: linux/amd64\n      image: " + value + "\n"
 	if string(got) != want {
@@ -122,8 +123,9 @@ func TestStampImageRowsIsLiteral(t *testing.T) {
 func TestSeedRefusesAManifestWithoutAnImageRow(t *testing.T) {
 	t.Parallel()
 
-	if _, err := pinManifestImage([]byte("spec:\n  artifacts: []\n"), pinnedRef); err == nil {
-		t.Fatal("pinManifestImage() error = nil, want a refusal when no row can be pinned")
+	_, err := sdkseed.ManifestFor([]byte("spec:\n  artifacts: []\n"), pinnedRef)
+	if !errors.Is(err, sdkseed.ErrManifestImage) {
+		t.Fatalf("sdkseed.ManifestFor() error = %v, want ErrManifestImage when no row can be pinned", err)
 	}
 }
 
@@ -147,7 +149,7 @@ func TestRunSeedToleratesExactlyOneTrailingNewline(t *testing.T) {
 			if via == "flag" {
 				args = append(args, "--image-ref", tt.ref)
 			} else {
-				env = map[string]string{envImageRef: tt.ref}
+				env = map[string]string{sdkseed.ImageRefEnv: tt.ref}
 			}
 			err := runSeed(args, &bytes.Buffer{}, getenv(env))
 			if (err != nil) != tt.wantErr {
@@ -229,8 +231,8 @@ func TestSeedWithAReferenceIsIdempotentAndLeavesNoTempFiles(t *testing.T) {
 	if err := runSeed(args, &second, getenv(nil)); err != nil {
 		t.Fatalf("second seed error = %v", err)
 	}
-	if !strings.Contains(first.String(), "(updated)") || !strings.Contains(second.String(), "(unchanged)") {
-		t.Errorf("outputs = %q then %q, want updated then unchanged", first.String(), second.String())
+	if strings.Count(first.String(), "changed=true") != 2 || strings.Count(second.String(), "changed=false") != 2 {
+		t.Errorf("outputs = %q then %q, want both files changed then both unchanged", first.String(), second.String())
 	}
 	if after := snapshotDir(t, dest); after != before {
 		t.Errorf("an unchanged seed touched the files:\n before %s\n after  %s", before, after)

@@ -21,6 +21,9 @@ import (
 	"os"
 	"time"
 
+	sdkseed "github.com/eshu-hq/eshu-sdk/collector/seed"
+
+	confluence "github.com/eshu-hq/eshu-collector-confluence"
 	"github.com/eshu-hq/eshu-collector-confluence/internal/collector"
 )
 
@@ -52,6 +55,18 @@ func run(
 		return errors.New("usage: collector --sdk-stdio | collector seed --dest DIR")
 	}
 	return runStdio(ctx, stdin, stdout, stderr, getenv)
+}
+
+// runSeed implements `collector seed --dest DIR [--image-ref REF]`: it stages
+// this binary and the embedded component manifest into DIR through the shared
+// SDK seed command, stamping --image-ref (or COLLECTOR_IMAGE_REF) into the
+// manifest artifact image.
+func runSeed(args []string, stdout io.Writer, getenv func(string) string) error {
+	self, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("seed: locate binary: %w", err)
+	}
+	return sdkseed.Run(args, stdout, getenv, self, confluence.ManifestYAML)
 }
 
 // runStdio serves one request. The result is the only thing written to stdout;
