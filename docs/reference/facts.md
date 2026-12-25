@@ -12,7 +12,7 @@ other in the same change.
 | `documentation_link` | `1.0.0` | `observed` | one link in a page body |
 
 Behind the table sits component `dev.eshu.collector.confluence`,
-version `0.1.0`, collector kind `documentation`. It declares support
+version `0.2.0`, collector kind `documentation`. It declares support
 for Eshu core `>=0.0.5 <0.2.0` and speaks `collector-sdk/v1alpha1`
 over the process adapter.
 
