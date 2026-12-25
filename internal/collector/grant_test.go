@@ -104,7 +104,7 @@ func TestProducerGrantContract(t *testing.T) {
 		"expired":         func(g *GrantRequest) { g.ExpiresAt = now.Add(-time.Minute) },
 		"zero expiry":     func(g *GrantRequest) { g.ExpiresAt = time.Time{} },
 		"other producer":  func(g *GrantRequest) { g.ProducerID = "dev.eshu.other.collector" },
-		"other version":   func(g *GrantRequest) { g.Version = "0.2.0" },
+		"other version":   func(g *GrantRequest) { g.Version = "0.1.0" },
 		"other scope":     func(g *GrantRequest) { g.Scope = "jira" },
 		"other schema":    func(g *GrantRequest) { g.SchemaVersions = []string{"9.9.9"} },
 		"padded producer": func(g *GrantRequest) { g.ProducerID = " " + g.ProducerID },
