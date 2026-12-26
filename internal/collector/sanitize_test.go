@@ -38,7 +38,9 @@ func TestSensitiveQueryKeyDelegatesToTheSDK(t *testing.T) {
 }
 
 // TestSanitizeTargetURIKeepsSDKAllowlistedKeys proves the delegation end to
-// end: an allowlisted key survives while a credentialed pair still drops.
+// end: an allowlisted key survives target-link redaction while a credentialed
+// pair drops, whereas safeSourceURI still rejects it because collector v0.3.0
+// validates source_ref.uri without the JSON payload allowlist.
 func TestSanitizeTargetURIKeepsSDKAllowlistedKeys(t *testing.T) {
 	t.Parallel()
 
@@ -47,7 +49,7 @@ func TestSanitizeTargetURIKeepsSDKAllowlistedKeys(t *testing.T) {
 	if got != want {
 		t.Errorf("sanitizeTargetURI() = %q, want %q", got, want)
 	}
-	if got := safeSourceURI("https://docs.example.invalid/?token_count=5"); got == "" {
-		t.Errorf("safeSourceURI() refused an allowlisted key: %q", got)
+	if got := safeSourceURI("https://docs.example.invalid/?token_count=5"); got != "" {
+		t.Errorf("safeSourceURI() = %q, want empty fallback for SDK source_ref.uri validator compatibility", got)
 	}
 }

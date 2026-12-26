@@ -57,11 +57,12 @@ func TestCollectReplacesHostileWebLinksWithTheRESTURI(t *testing.T) {
 	t.Parallel()
 
 	for name, webui := range map[string]string{
-		"userinfo":        "https://user:hunter2@evil.example.invalid/page",
-		"file path":       "file:///etc/passwd",
-		"javascript":      "javascript:alert(1)",
-		"sensitive query": "https://docs.example.invalid/page?api_key=abc",
-		"control char":    "https://docs.example.invalid/pa\x01ge",
+		"userinfo":                    "https://user:hunter2@evil.example.invalid/page",
+		"file path":                   "file:///etc/passwd",
+		"javascript":                  "javascript:alert(1)",
+		"sensitive query":             "https://docs.example.invalid/page?api_key=abc",
+		"sdk payload allowlist query": "https://docs.example.invalid/page?token_count=5",
+		"control char":                "https://docs.example.invalid/pa\x01ge",
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

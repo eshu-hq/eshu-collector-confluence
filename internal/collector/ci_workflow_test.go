@@ -115,6 +115,9 @@ func callerContractViolations(doc workflowDoc) []string {
 	if fmt.Sprintf("%v", with["coverage-floor"]) != "90" {
 		violations = append(violations, fmt.Sprintf("go-ci coverage-floor = %v, want 90: the floor may only rise", with["coverage-floor"]))
 	}
+	if fmt.Sprintf("%v", with["golangci-lint-version"]) != "v2.13.0" {
+		violations = append(violations, fmt.Sprintf("go-ci golangci-lint-version = %v, want the pinned v2.13.0", with["golangci-lint-version"]))
+	}
 	if fmt.Sprintf("%v", with["gosec-version"]) != "v2.30.0" {
 		violations = append(violations, fmt.Sprintf("go-ci gosec-version = %v, want the pinned v2.30.0", with["gosec-version"]))
 	}
