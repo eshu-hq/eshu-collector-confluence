@@ -9,10 +9,6 @@ import (
 	"strings"
 )
 
-// sensitiveQueryKey mirrors the SDK's rule for query keys that must never
-// appear in a source reference URI.
-var sensitiveQueryKey = regexp.MustCompile(`(?i)(token|secret|password|credential|api[_-]?key|authorization)`)
-
 // cleanText makes provider text safe to store: invalid UTF-8 becomes U+FFFD
 // and NUL bytes are dropped. NUL is the one character a JSON payload can carry
 // that the Postgres JSONB and text columns reject, so a single hostile page
@@ -62,7 +58,7 @@ func safeSourceURI(raw string) string {
 		return ""
 	}
 	for key := range parsed.Query() {
-		if sensitiveQueryKey.MatchString(key) {
+		if isSensitiveQueryKey(key) {
 			return ""
 		}
 	}

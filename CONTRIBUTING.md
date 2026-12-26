@@ -23,7 +23,7 @@ zero placeholder digest by design (an image cannot name its own digest);
 the `image` lane fails on any other value, and the deploy stamps the real
 digest with `collector seed --image-ref`.
 
-Lint uses `golangci-lint` v2.12.2 with the org set (`govet`, `staticcheck`,
+Lint uses `golangci-lint` v2.13.0 with the org set (`govet`, `staticcheck`,
 `ineffassign`, `unused`, `errcheck`; formatter `gofumpt`) in `.golangci.yml`.
 Lint runs on the whole repo with no baselines; an exclusion needs a reason and
 a linked open issue on the same lines.
