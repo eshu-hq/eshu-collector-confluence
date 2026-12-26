@@ -1,26 +1,33 @@
 # eshu-collector-confluence
 
-Read-only [Eshu](https://github.com/eshu-hq/eshu) documentation collector for
-Confluence Cloud REST API v2 (`/api/v2/spaces`, `/api/v2/pages`). One
-invocation reads a Confluence space, root page tree, or discovered space set
-over `collector-sdk/v1alpha1` (`collector --sdk-stdio`) and emits
-`documentation_source`, `documentation_document`, `documentation_section`, and
-`documentation_link` facts. It issues `GET` requests only, holds no database,
-graph, queue, or lease handle, and does not collect page-level restrictions
-(access summaries remain `partial` by design).
+In [Eshu](https://github.com/eshu-hq/eshu)'s context graph, this collector turns
+Confluence Cloud spaces and page trees into source-neutral documentation facts
+so Eshu can link repositories, services, incidents, and supply-chain changes to
+cited runbooks and architecture docs.
+
+It is a read-only documentation collector for Confluence Cloud REST API v2
+(`/api/v2/spaces`, `/api/v2/pages`). One invocation reads a Confluence space,
+root page tree, or discovered space set over `collector-sdk/v1alpha1`
+(`collector --sdk-stdio`) and emits `documentation_source`,
+`documentation_document`, `documentation_section`, and `documentation_link`
+facts. It issues `GET` requests only, holds no database, graph, queue, or lease
+handle, and does not collect page-level restrictions (access summaries remain
+`partial` by design).
 
 ```mermaid
 flowchart LR
   A["Confluence Cloud REST v2"] --> B["eshu-collector-confluence"] --> C["Eshu component host"] --> D["Eshu core"]
 ```
 
-## Authentication and minimum permissions
+## Required permissions and least-privilege token scopes
 
-The client calls Confluence Cloud REST API v2 endpoints (`GET /api/v2/spaces`,
+The client issues read-only `GET` requests to Confluence Cloud REST API v2
+(`GET /api/v2/spaces`, `GET /api/v2/spaces/{id}`,
 `GET /api/v2/spaces/{id}/pages`, `GET /api/v2/pages/{id}/descendants`, and
 `GET /api/v2/pages/{id}`). Confluence Data Center v1 (`/rest/api/*`) is not
 supported. Credentials resolve from worker environment variables named under
-`config.credentials` (Bearer takes precedence when both are set):
+`config.credentials` (Bearer takes precedence when both are set; never place
+secrets in YAML or JSON config):
 
 - **Basic auth** (`ESHU_CONFLUENCE_EMAIL` + `ESHU_CONFLUENCE_API_TOKEN`):
   Atlassian account email and Confluence Cloud API token against
@@ -30,10 +37,11 @@ supported. Credentials resolve from worker environment variables named under
   service-account bearer token against
   `https://api.atlassian.com/ex/confluence/<cloud-id>/wiki` (or a
   v2-compatible gateway).
-- **Minimum read-only permissions**: Space **View** permission on target spaces
-  and pages. For scoped API tokens or OAuth 2.0, grant `read:space:confluence`
-  and `read:page:confluence` (plus `read:hierarchical-content:confluence` when
-  `source.root_page_id` page-tree mode is configured).
+- **Least-privilege permissions**: Space **View** permission on target spaces
+  and pages (no write, edit, comment, delete, or admin permissions).
+- **Scoped API token / OAuth 2.0 scopes**: `read:space:confluence` and
+  `read:page:confluence`, plus `read:hierarchical-content:confluence` when
+  `source.root_page_id` page-tree mode is configured.
 
 ## Local quickstart
 
@@ -60,7 +68,10 @@ go run ./cmd/collector --sdk-stdio < request.example.json
 | [Concepts](docs/concepts/README.md) | Snapshot model, claim lifecycle, scope identity, and producer grants |
 | [Configuration](docs/reference/configuration.md) | Settings, credentials, limits, scope IDs, and module pins |
 | [Facts](docs/reference/facts.md) | Emitted fact kinds, schema versions, and confidence |
-| [Guides](docs/guides/README.md) | Seed and enable, operations, troubleshooting, and release |
+| [Seed and enable](docs/guides/seed-and-enable.md) | Seeding the image, recording grants, and enabling an activation |
+| [Operate](docs/guides/operate.md) | Host result signals and every failure class |
+| [Troubleshoot](docs/guides/troubleshoot.md) | Diagnosing recurring failures and pre-cutover checks |
+| [Release](docs/guides/release.md) | Building, testing, tagging, and verifying a published image |
 | [Example config](config.example.yaml) | Host activation template for one Confluence scope |
 | [Example request](request.example.json) | Sanitized `collector-sdk/v1alpha1` stdio request fixture |
 | [Manifest](manifest.yaml) | Component identity, fact declarations, and compatible core range |
@@ -70,9 +81,10 @@ go run ./cmd/collector --sdk-stdio < request.example.json
 ## SDK pins and related repositories
 
 Built with Go `1.26.12` against `github.com/eshu-hq/eshu-sdk/collector`
-`v0.2.0-rc.4` and `github.com/eshu-hq/eshu-sdk/factschema` `v0.1.0-rc.27` (see
+`v0.2.0` and `github.com/eshu-hq/eshu-sdk/factschema` `v0.1.0` (see
 [`go.mod`](go.mod) and [`docs/reference/configuration.md`](docs/reference/configuration.md)).
 
+- [Central Eshu documentation](https://docs.geteshu.com/) ([source in `eshu-hq/eshu`](https://github.com/eshu-hq/eshu/tree/main/docs/public)) covers the Eshu context graph, component host, and operator guides.
 - [`eshu-hq/eshu`](https://github.com/eshu-hq/eshu) (`>=0.0.5 <0.2.0`) hosts and validates this collector.
 - [`eshu-hq/eshu-sdk`](https://github.com/eshu-hq/eshu-sdk) publishes the standalone collector and fact-schema SDK modules above.
 - [`eshu-hq/eshu-deploy`](https://github.com/eshu-hq/eshu-deploy) provides deployment examples.
