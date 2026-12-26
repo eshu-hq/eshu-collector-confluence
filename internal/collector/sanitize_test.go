@@ -5,6 +5,8 @@ package collector
 
 import (
 	"testing"
+
+	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
 // TestSensitiveQueryKeyDelegatesToTheSDK pins the SDK adoption: the base
@@ -51,5 +53,24 @@ func TestSanitizeTargetURIKeepsSDKAllowlistedKeys(t *testing.T) {
 	}
 	if got := safeSourceURI("https://docs.example.invalid/?token_count=5"); got != "" {
 		t.Errorf("safeSourceURI() = %q, want empty fallback for SDK source_ref.uri validator compatibility", got)
+	}
+}
+
+// TestSDKValidatorRejectsTokenCountInSourceRefURI directly feeds a token_count
+// source_ref.uri into sdk.NewValidator(Contract()).ValidateResult to prove the
+// published SDK validator rejects it without the JSON payload allowlist,
+// justifying safeSourceURI's stricter gate.
+func TestSDKValidatorRejectsTokenCountInSourceRefURI(t *testing.T) {
+	t.Parallel()
+
+	site := newFakeSite(t)
+	site.addPage(samplePage("7004", "Validator contract"))
+	outcome := collectOnce(t, site, testConfig(site), testClaim())
+	if len(outcome.Facts) == 0 {
+		t.Fatal("collectOnce() emitted no facts")
+	}
+	outcome.Facts[0].SourceRef.URI = "https://docs.example.invalid/page?token_count=5"
+	if _, err := sdk.NewValidator(Contract()).ValidateResult(outcome); err == nil {
+		t.Fatal("ValidateResult() accepted source_ref.uri with ?token_count=5, want rejection")
 	}
 }
