@@ -18,6 +18,11 @@ import (
 // metrics and a "component extension result" log line. Every field here is a
 // count, a bounded class, or an opaque hash: it never carries a URL, page id,
 // title, body, token, or provider response.
+//
+// This per-claim line is distinct from the SDK collector/health process
+// monitor (alive, failure streak, bounded retry queue): that package has no
+// per-claim summary shape, so Health and HealthLine stay here and keep their
+// tested JSON bytes.
 type Health struct {
 	Component     string           `json:"component"`
 	WorkItemID    string           `json:"work_item_id"`

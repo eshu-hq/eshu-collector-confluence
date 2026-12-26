@@ -9,10 +9,6 @@ import (
 	"strings"
 )
 
-// sensitiveQueryKey mirrors the SDK's rule for query keys that must never
-// appear in a source reference URI.
-var sensitiveQueryKey = regexp.MustCompile(`(?i)(token|secret|password|credential|api[_-]?key|authorization)`)
-
 // cleanText makes provider text safe to store: invalid UTF-8 becomes U+FFFD
 // and NUL bytes are dropped. NUL is the one character a JSON payload can carry
 // that the Postgres JSONB and text columns reject, so a single hostile page
@@ -44,6 +40,12 @@ func redactPlainText(text string) string {
 	return emailPattern.ReplaceAllString(text, "[redacted-email]")
 }
 
+// sensitiveSourceQueryKey mirrors collector SDK's validateSourceURI query-key
+// pattern. Unlike JSON payload redaction (sdk.IsSensitiveKeyName), the SDK's
+// source_ref.uri validator applies this pattern without the payload allowlist,
+// so keys like token_count must still trigger fallback here.
+var sensitiveSourceQueryKey = regexp.MustCompile(`(?i)(token|secret|password|credential|api[_-]?key|authorization)`)
+
 // safeSourceURI returns raw when it is a credential-free http(s) URI with a
 // host, and the empty string otherwise. A source reference with userinfo, a
 // sensitive-looking query key, a control character, a non-http scheme, or a
@@ -62,7 +64,7 @@ func safeSourceURI(raw string) string {
 		return ""
 	}
 	for key := range parsed.Query() {
-		if sensitiveQueryKey.MatchString(key) {
+		if sensitiveSourceQueryKey.MatchString(key) || isSensitiveQueryKey(key) {
 			return ""
 		}
 	}

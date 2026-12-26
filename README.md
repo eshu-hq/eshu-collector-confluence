@@ -81,7 +81,7 @@ go run ./cmd/collector --sdk-stdio < request.example.json
 ## SDK pins and related repositories
 
 Built with Go `1.26.12` against `github.com/eshu-hq/eshu-sdk/collector`
-`v0.2.0` and `github.com/eshu-hq/eshu-sdk/factschema` `v0.1.0` (see
+`v0.3.0` and `github.com/eshu-hq/eshu-sdk/factschema` `v0.2.0` (see
 [`go.mod`](go.mod) and [`docs/reference/configuration.md`](docs/reference/configuration.md)).
 
 - [Central Eshu documentation](https://docs.geteshu.com/) ([source in `eshu-hq/eshu`](https://github.com/eshu-hq/eshu/tree/main/docs/public)) covers the Eshu context graph, component host, and operator guides.

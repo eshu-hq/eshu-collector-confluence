@@ -4,14 +4,16 @@
 
 .PHONY: ci lint test race
 
+GO ?= go
+GOLANGCI_LINT_VERSION ?= v2.13.0
 COVERAGE_FLOOR ?= 90
 
 ci: lint test race
 
 lint:
 	go vet ./...
-	golangci-lint run ./...
-	golangci-lint fmt --diff ./...
+	$(GO) run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION) run ./...
+	$(GO) run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION) fmt --diff ./...
 	go mod tidy -diff
 	git diff --exit-code -- go.mod go.sum
 	go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 .github/workflows/*.yml

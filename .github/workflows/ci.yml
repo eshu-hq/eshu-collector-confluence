@@ -227,6 +227,7 @@ jobs:
       run-govulncheck: ${{ needs.changes.outputs.run-govulncheck == 'true' }}
       run-gosec: ${{ needs.changes.outputs.run-gosec == 'true' }}
       gosec-version: v2.30.0
+      golangci-lint-version: v2.13.0
       gosec-fail-on-findings: ${{ github.event_name == 'schedule' }}
       run-actionlint: ${{ needs.changes.outputs.run-lint == 'true' }}
 

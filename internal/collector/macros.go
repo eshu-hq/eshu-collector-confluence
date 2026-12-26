@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 
+	sdk "github.com/eshu-hq/eshu-sdk/collector"
 	"golang.org/x/net/html"
 )
 
@@ -322,10 +323,13 @@ func valueNestsCredentials(value string, depth int) bool {
 	return sanitizeTargetURIDepth(nested, depth+1) != nested
 }
 
-// isSensitiveQueryKey extends the SDK-shaped sensitive-key pattern with the
+// isSensitiveQueryKey reports whether a query or matrix key carries a
+// credential. The base rule is the SDK's context-free sensitive-name
+// heuristic (sdk.IsSensitiveKeyName, including its allowlist of
+// fingerprint-shaped names such as token_count), extended with the
 // session/cookie/signature spellings providers actually use in links.
 func isSensitiveQueryKey(key string) bool {
-	if sensitiveQueryKey.MatchString(key) {
+	if sdk.IsSensitiveKeyName(key) {
 		return true
 	}
 	switch strings.ToLower(key) {
