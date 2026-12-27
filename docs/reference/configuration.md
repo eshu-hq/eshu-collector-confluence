@@ -95,7 +95,7 @@ modified-date probe, never returns `unchanged` against a pre-partial cursor,
 and performs a full read to restore any skipped pages. A `retryable` or
 `terminal` result never carries a cursor. Each completed, unchanged, or
 partial claim writes a `scope_cursor` line to stderr with a closed
-`cursor_decision` (`miss`, `unchanged`, `advanced`, `held`, or
+`cursor_decision` (`miss`, `unchanged`, `advanced`, or
 `backstop_forced`); malformed `host_scope_cursor` inputs also write one
 `ignored_invalid` line, while `retryable` and `terminal` claims with a valid
 or absent cursor emit no `scope_cursor` line.
