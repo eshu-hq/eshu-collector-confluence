@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -99,6 +100,33 @@ func (s *fakeSite) addPage(page Page) {
 	}
 }
 
+// removePage deletes a page from the site, as a trash or permanent delete
+// would from the current-page listing.
+func (s *fakeSite) removePage(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.pages, id)
+	kept := s.order[:0]
+	for _, existing := range s.order {
+		if existing != id {
+			kept = append(kept, existing)
+		}
+	}
+	s.order = kept
+}
+
+// requestsMatching counts recorded requests whose path contains pathPart and
+// whose query contains queryPart.
+func (s *fakeSite) requestsMatching(pathPart, queryPart string) int {
+	count := 0
+	for _, request := range s.recorded() {
+		if strings.Contains(request.path, pathPart) && strings.Contains(request.query, queryPart) {
+			count++
+		}
+	}
+	return count
+}
+
 func (s *fakeSite) recorded() []recordedRequest {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -168,6 +196,13 @@ func (s *fakeSite) listPages(w http.ResponseWriter, r *http.Request) {
 		if s.pages[id].SpaceID == spaceID {
 			ids = append(ids, id)
 		}
+	}
+	if r.URL.Query().Get("sort") == "-modified-date" {
+		// The modified-since probe asks for the most recently modified page
+		// first; version.createdAt is the last modification time.
+		sort.SliceStable(ids, func(i, j int) bool {
+			return s.pages[ids[i]].Version.CreatedAt > s.pages[ids[j]].Version.CreatedAt
+		})
 	}
 	// The real v2 bulk listing returns lightweight metadata only: no body
 	// (no body-format is requested) and never labels, so only a GetPage can

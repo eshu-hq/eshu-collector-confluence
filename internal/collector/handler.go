@@ -15,6 +15,8 @@ import (
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 	"github.com/eshu-hq/eshu-sdk/collector/stdio"
+
+	"github.com/eshu-hq/eshu-collector-confluence/internal/scopecursor"
 )
 
 // maxRequestBytes bounds the request document read from stdin. A host request
@@ -75,6 +77,15 @@ type Handled struct {
 	// Detail is a short, credential-free reason for a failure result, for the
 	// stderr debug lines (not visible to host operators). Empty on success.
 	Detail string
+	// Cursor is the optional top-level cursor update to emit beside Result:
+	// nil on a retryable or terminal result, and an unconfirmed sentinel
+	// advance on a partial or degraded commit.
+	Cursor *scopecursor.Update
+	// CursorDecision is the closed cursor_decision label for the stderr
+	// diagnostic line; empty when there is nothing to log.
+	CursorDecision scopecursor.Decision
+	// CursorReason is the closed reason token for CursorDecision, or empty.
+	CursorReason string
 }
 
 // Handle serves one request. A request the collector cannot answer at all (an
@@ -91,18 +102,33 @@ func Handle(ctx context.Context, request Request, options HandleOptions) (Handle
 	if clock == nil {
 		clock = time.Now
 	}
-	config, err := ParseConfig(request.Config, options.Getenv)
+	// The host injects host_scope_cursor beside the activation config. Strip
+	// it before strict config decoding; a malformed value is a safe miss, never
+	// a terminal result.
+	state, found, activation, invalidReason := scopecursor.ExtractFromConfig(request.Config)
+	cursorIn := CursorInput{State: state, Found: found, InvalidReason: invalidReason}
+	config, err := ParseConfig(activation, options.Getenv)
 	if err != nil {
 		class := ClassifyConfigError(err)
+		outcome := noCursor(cursorIn)
 		return Handled{
-			Result:   terminalResult(request.Claim, clock().UTC(), class),
-			Requests: map[string]int64{},
-			Detail:   err.Error(),
+			Result:         terminalResult(request.Claim, clock().UTC(), class),
+			Requests:       map[string]int64{},
+			Detail:         err.Error(),
+			CursorDecision: outcome.Decision,
+			CursorReason:   outcome.Reason,
 		}, nil
 	}
 	collector := &Collector{Config: config, Client: options.Client, HTTP: options.HTTP, Clock: clock}
-	result := collector.Collect(ctx, request.Claim)
-	return Handled{Result: result, Requests: collector.Requests(), Detail: failureDetail(result)}, nil
+	result, outcome := collector.CollectWithCursor(ctx, request.Claim, cursorIn)
+	return Handled{
+		Result:         result,
+		Requests:       collector.Requests(),
+		Detail:         failureDetail(result),
+		Cursor:         outcome.Update,
+		CursorDecision: outcome.Decision,
+		CursorReason:   outcome.Reason,
+	}, nil
 }
 
 func failureDetail(result sdk.Result) string {

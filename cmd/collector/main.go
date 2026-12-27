@@ -5,7 +5,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -17,6 +16,7 @@ import (
 
 	confluence "github.com/eshu-hq/eshu-collector-confluence"
 	"github.com/eshu-hq/eshu-collector-confluence/internal/collector"
+	"github.com/eshu-hq/eshu-collector-confluence/internal/scopecursor"
 )
 
 func main() {
@@ -84,7 +84,11 @@ func runStdio(ctx context.Context, stdin io.Reader, stdout io.Writer, stderr io.
 		// Best-effort debug aid; a stderr write failure must not fail the claim.
 		_, _ = fmt.Fprintf(stderr, "collector detail: %s\n", handled.Detail)
 	}
+	if handled.CursorDecision != "" {
+		scopecursor.LogDecision(stderr, handled.CursorDecision, handled.CursorReason)
+	}
 	// Compact output: the host caps stdout, and the result byte budget is
-	// measured on the compact encoding.
-	return json.NewEncoder(stdout).Encode(handled.Result)
+	// measured on the compact encoding. The optional top-level cursor object
+	// rides beside the result and is never set on a retryable or terminal one.
+	return scopecursor.Encode(stdout, handled.Result, handled.Cursor)
 }

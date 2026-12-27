@@ -157,6 +157,9 @@ func (c *HTTPClient) getJSON(ctx context.Context, endpoint string, query url.Val
 	operation := operationOf(requestURL.Path)
 	if query != nil {
 		requestURL.RawQuery = query.Encode()
+		if query.Get("sort") == probeSort {
+			operation = probeOperation
+		}
 	}
 	outcome := "transport_error"
 	defer func() { c.stats.record(operation, outcome) }()

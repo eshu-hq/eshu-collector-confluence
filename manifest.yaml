@@ -4,9 +4,12 @@ metadata:
   id: dev.eshu.collector.confluence
   name: Confluence documentation collector
   publisher: eshu-hq
-  version: 0.2.0
+  version: 0.3.0
 spec:
-  compatibleCore: ">=0.0.5 <0.2.0"
+  # Release E emits top-level "cursor" (eshu-hq/eshu#13386), which tagged cores
+  # before v0.1.1 reject fail-closed on decode; dev builds bypass semver gating
+  # and rely on the deployment pin carrying #13386.
+  compatibleCore: ">=0.1.1 <0.2.0"
   componentType: collector
   collectorKinds:
     - documentation

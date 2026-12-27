@@ -16,6 +16,15 @@
 // the host's; kind, stable key, payload, scope, and generation are this
 // package's contract.
 //
+// Host scope cursor: Handle strips the host-injected
+// Request.Config["host_scope_cursor"] before strict config decoding and
+// CollectWithCursor uses it to skip an unchanged read (a modified-since probe
+// in single-space mode, then a content-digest match), forcing a full read at
+// least every DefaultFullReconcileMaxAge. Committed partial or degraded reads
+// advance the cursor to CursorUnconfirmedSentinel (clearing watermark and
+// metadata so the next claim runs a full scan); retryable and terminal results
+// never emit a cursor. See cursor.go.
+//
 // Boundary: this package imports only the published SDK modules, the standard
 // library, golang.org/x/net/html, and gopkg.in/yaml.v3. boundary_test.go
 // enforces it.

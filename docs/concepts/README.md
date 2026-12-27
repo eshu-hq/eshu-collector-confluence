@@ -22,8 +22,8 @@ page body.
 The emitted kinds and schema versions are listed in the
 [facts reference](../reference/facts.md) and declared in
 [manifest.yaml](../../manifest.yaml). All four carry `observed` source
-confidence under component `dev.eshu.collector.confluence` (`0.2.0`, collector
-kind `documentation`, compatible core `>=0.0.5 <0.2.0`, protocol
+confidence under component `dev.eshu.collector.confluence` (`0.3.0`, collector
+kind `documentation`, compatible core `>=0.1.1 <0.2.0`, protocol
 `collector-sdk/v1alpha1` over the `process` adapter).
 
 ## Claim lifecycle
@@ -44,11 +44,12 @@ sequenceDiagram
 
 Each run ends in one of four SDK states: `complete`, `partial` (some pages or
 spaces were skipped and counted in `warning_count`), `retryable`, or
-`terminal`. Every claim reads the full configured scope and stamps a
-`freshness_hint` digest over all emitted facts; Eshu core skips storing a
-duplicate snapshot when the hint matches the active generation. The collector
-never returns `unchanged` because the host does not pass the prior generation's
-hint on the claim. Failure classes are listed in [operate](../guides/operate.md).
+`terminal`. A claim without a usable host cursor reads the full configured
+scope and stamps a `freshness_hint` digest over all emitted facts; Eshu core
+skips storing a duplicate snapshot when the hint matches the active generation.
+With a host cursor the collector can also end a claim `unchanged` (zero facts);
+see [host scope cursor](../reference/configuration.md#host-scope-cursor).
+Failure classes are listed in [operate](../guides/operate.md).
 
 ## Scope identity and producer grants
 
@@ -65,7 +66,7 @@ single space, so one set of four grants covers every activation. See
 [grant.example.json](../../grant.example.json) and record each grant with:
 
 ```bash
-eshu component grant dev.eshu.collector.confluence --version 0.2.0 --kind <kind> --schema-version <v> --scope documentation --expires-in <duration>
+eshu component grant dev.eshu.collector.confluence --version 0.3.0 --kind <kind> --schema-version <v> --scope documentation --expires-in <duration>
 ```
 
 ## Operational limits and package boundaries

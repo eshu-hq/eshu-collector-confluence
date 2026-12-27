@@ -25,6 +25,9 @@ type Collector struct {
 	HTTP *http.Client
 	// Clock returns the current time; nil selects time.Now.
 	Clock func() time.Time
+	// FullReconcileMaxAge bounds how long a stored host cursor may skip the
+	// full space read; zero selects DefaultFullReconcileMaxAge (6 hours).
+	FullReconcileMaxAge time.Duration
 
 	stats *requestStats
 }
@@ -39,19 +42,36 @@ func (c *Collector) Requests() map[string]int64 {
 }
 
 // Collect reads the claimed scope and returns one result. Every outcome is a
-// result state: complete, partial, retryable, or terminal. It never emits
-// unchanged, because the host supplies no previous snapshot identity across
-// claims; the core store skips a duplicate snapshot by its freshness hint.
-// Collect is deterministic for a fixed clock and source, so redelivering the
-// same claim returns a byte-identical result.
+// result state: complete, partial, retryable, or terminal. It always reads in
+// full and never emits unchanged; CollectWithCursor is the cursor-aware entry
+// point. Collect is deterministic for a fixed clock and source, so redelivering
+// the same claim returns a byte-identical result.
 func (c *Collector) Collect(ctx context.Context, claim sdk.Claim) sdk.Result {
+	result, _ := c.CollectWithCursor(ctx, claim, CursorInput{})
+	return result
+}
+
+// CollectWithCursor reads the claimed scope with the host-owned scope cursor
+// in play. Given a valid, guard-matched cursor younger than the full-reconcile
+// age cap, a space-mode claim first asks Confluence whether any page changed
+// since the stored watermark and, if none did, returns an unchanged result
+// without reading a page. Any doubt (a changed config, an unconfirmed sentinel,
+// an aged-out or skewed cursor, an unsupported or failed probe, a modified
+// page) runs the full authoritative read, which can still end unchanged when
+// its content digest equals the stored one. Partial or degraded results
+// advance the cursor to the unconfirmed sentinel (clearing watermark and
+// metadata so the next claim runs a full read); retryable and terminal results
+// never carry a cursor.
+func (c *Collector) CollectWithCursor(ctx context.Context, claim sdk.Claim, in CursorInput) (sdk.Result, CursorOutcome) {
 	clock := c.Clock
 	if clock == nil {
 		clock = time.Now
 	}
-	startedAt := clock().UTC()
-	result := c.collect(ctx, claim, clock, startedAt)
-	return stampFailureLatency(result, startedAt, clock().UTC())
+	// probeStart is captured before any upstream request: the persisted
+	// watermark derives from it, never from the end of the read.
+	probeStart := clock().UTC()
+	result, outcome := c.collect(ctx, claim, clock, probeStart, in)
+	return stampFailureLatency(result, probeStart, clock().UTC()), outcome
 }
 
 // stampFailureLatency records on a failure status row how long the claim ran.
@@ -74,9 +94,9 @@ func stampFailureLatency(result sdk.Result, startedAt, finishedAt time.Time) sdk
 	return result
 }
 
-func (c *Collector) collect(ctx context.Context, claim sdk.Claim, clock func() time.Time, startedAt time.Time) sdk.Result {
+func (c *Collector) collect(ctx context.Context, claim sdk.Claim, clock func() time.Time, startedAt time.Time, in CursorInput) (sdk.Result, CursorOutcome) {
 	if claim.CollectorKind != CollectorKind || claim.ComponentID != ComponentID {
-		return terminalResult(claim, startedAt, FailureInvalidClaim)
+		return terminalResult(claim, startedAt, FailureInvalidClaim), noCursor(in)
 	}
 
 	// The host sets claim.Deadline to the initial lease expiry and kills this
@@ -87,7 +107,7 @@ func (c *Collector) collect(ctx context.Context, claim sdk.Claim, clock func() t
 	if !claim.Deadline.IsZero() {
 		timeout = claimBudget(timeout, claim.Deadline.Sub(startedAt))
 		if timeout <= 0 {
-			return retryableResult(claim, startedAt, FailureDeadline, deadlineRetryAfter)
+			return retryableResult(claim, startedAt, FailureDeadline, deadlineRetryAfter), noCursor(in)
 		}
 	}
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
@@ -95,19 +115,26 @@ func (c *Collector) collect(ctx context.Context, claim sdk.Claim, clock func() t
 
 	client, err := c.client(clock)
 	if err != nil {
-		return terminalResult(claim, startedAt, FailureInvalidConfig)
+		return terminalResult(claim, startedAt, FailureInvalidConfig), noCursor(in)
 	}
 	cfg := c.Config
+	plan := c.planCursor(cfg, claim, in, startedAt)
+	confirmed, probeReason := c.probe(runCtx, client, cfg, plan)
+	if confirmed {
+		return probeUnchanged(claim, startedAt, clock().UTC(), plan, in.State)
+	}
 	snap, err := readSnapshot(runCtx, client, cfg)
 	if err != nil {
-		return c.failure(claim, startedAt, err)
+		return c.failure(claim, startedAt, err), noCursor(in)
 	}
 	builder := factBuilder{claim: claim, cfg: cfg, observedAt: startedAt}
 	built, err := builder.assemble(runCtx, snap)
 	if err != nil {
-		return c.failure(claim, startedAt, err)
+		return c.failure(claim, startedAt, err), noCursor(in)
 	}
-	return c.success(claim, startedAt, clock().UTC(), built)
+	finishedAt := clock().UTC()
+	result := c.success(claim, startedAt, finishedAt, built)
+	return afterFullRead(claim, startedAt, finishedAt, plan, in.State, result, probeReason)
 }
 
 func (c *Collector) client(clock func() time.Time) (Client, error) {
