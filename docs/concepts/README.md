@@ -23,7 +23,7 @@ The emitted kinds and schema versions are listed in the
 [facts reference](../reference/facts.md) and declared in
 [manifest.yaml](../../manifest.yaml). All four carry `observed` source
 confidence under component `dev.eshu.collector.confluence` (`0.3.0`, collector
-kind `documentation`, compatible core `>=0.0.5 <0.2.0`, protocol
+kind `documentation`, compatible core `>=0.1.1 <0.2.0`, protocol
 `collector-sdk/v1alpha1` over the `process` adapter).
 
 ## Claim lifecycle

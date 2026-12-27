@@ -14,6 +14,19 @@ import (
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
+func TestWireBoundsMatchCoreLiterals(t *testing.T) {
+	t.Parallel()
+
+	if HostConfigKey != "host_scope_cursor" {
+		t.Fatalf("HostConfigKey = %q, want host_scope_cursor", HostConfigKey)
+	}
+	if MaxCursorValueBytes != 4096 || MaxETagBytes != 512 || MaxSerialBytes != 256 ||
+		MaxMetadataEntries != 16 || MaxMetadataKeyBytes != 64 || MaxMetadataValBytes != 256 ||
+		MaxMetadataJSONBytes != 4096 {
+		t.Fatalf("wire bounds drifted from core extensionhost/scope_cursor.go literals")
+	}
+}
+
 func TestValidateUpdateBoundsTable(t *testing.T) {
 	t.Parallel()
 
@@ -34,10 +47,17 @@ func TestValidateUpdateBoundsTable(t *testing.T) {
 		for i := range MaxMetadataEntries {
 			m[fmt.Sprintf("k%02d%s", i, strings.Repeat("a", 17))] = strings.Repeat("v", 230)
 		}
-		raw, _ := json.Marshal(m)
+		raw, err := json.Marshal(m)
+		if err != nil {
+			t.Fatalf("metaExactJSON(%d) marshal: %v", target, err)
+		}
 		diff := target - len(raw)
 		m["k15"+strings.Repeat("a", 17)] = strings.Repeat("v", 230+diff)
-		if check, _ := json.Marshal(m); len(check) != target {
+		check, err := json.Marshal(m)
+		if err != nil {
+			t.Fatalf("metaExactJSON(%d) check marshal: %v", target, err)
+		}
+		if len(check) != target {
 			t.Fatalf("metaExactJSON(%d) built %d bytes", target, len(check))
 		}
 		return m
@@ -80,6 +100,7 @@ func TestValidateUpdateBoundsTable(t *testing.T) {
 
 		// watermark_at
 		{name: "watermark valid RFC3339", update: &Update{WatermarkAt: "2026-12-27T12:00:00Z"}, wantErr: false},
+		{name: "watermark valid RFC3339Nano", update: &Update{WatermarkAt: "2026-12-27T12:00:00.123456789Z"}, wantErr: false},
 		{name: "watermark invalid", update: &Update{WatermarkAt: "not-a-time"}, wantErr: true},
 		{name: "watermark LF", update: &Update{WatermarkAt: "2026-12-27T12:00:00Z\n"}, wantErr: true},
 
@@ -249,7 +270,10 @@ func TestEncodeAndPagedMarshalRules(t *testing.T) {
 	}
 
 	// Nil cursor matches json.Marshal(result) byte-for-byte.
-	wantNoCursor, _ := json.Marshal(base)
+	wantNoCursor, err := json.Marshal(base)
+	if err != nil {
+		t.Fatalf("json.Marshal(base) error: %v", err)
+	}
 	gotNoCursor, err := MarshalResult(base, nil)
 	if err != nil {
 		t.Fatalf("MarshalResult(nil) error: %v", err)

@@ -13,7 +13,7 @@ other in the same change.
 
 Behind the table sits component `dev.eshu.collector.confluence`,
 version `0.3.0`, collector kind `documentation`. It declares support
-for Eshu core `>=0.0.5 <0.2.0` and speaks `collector-sdk/v1alpha1`
+for Eshu core `>=0.1.1 <0.2.0` and speaks `collector-sdk/v1alpha1`
 over the process adapter.
 
 Every kind above belongs to Eshu core, so the host won't accept it

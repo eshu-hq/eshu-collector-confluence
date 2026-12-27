@@ -48,7 +48,7 @@ Minimum read-only permissions:
 ## 3. Enable an activation in Eshu
 
 1. Confirm your Eshu core version satisfies `compatibleCore` in
-   [manifest.yaml](../../manifest.yaml) (`>=0.0.5 <0.2.0`).
+   [manifest.yaml](../../manifest.yaml) (`>=0.1.1 <0.2.0`).
 2. Record the four producer grants in
    [grant.example.json](../../grant.example.json) and seed the collector binary
    and manifest (see [seed and enable](../guides/seed-and-enable.md)).

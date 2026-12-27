@@ -85,7 +85,7 @@ Built with Go `1.26.12` against `github.com/eshu-hq/eshu-sdk/collector`
 [`go.mod`](go.mod) and [`docs/reference/configuration.md`](docs/reference/configuration.md)).
 
 - [Central Eshu documentation](https://docs.geteshu.com/) ([source in `eshu-hq/eshu`](https://github.com/eshu-hq/eshu/tree/main/docs/public)) covers the Eshu context graph, component host, and operator guides.
-- [`eshu-hq/eshu`](https://github.com/eshu-hq/eshu) (`>=0.0.5 <0.2.0`) hosts and validates this collector.
+- [`eshu-hq/eshu`](https://github.com/eshu-hq/eshu) (`>=0.1.1 <0.2.0`) hosts and validates this collector.
 - [`eshu-hq/eshu-sdk`](https://github.com/eshu-hq/eshu-sdk) publishes the standalone collector and fact-schema SDK modules above.
 - [`eshu-hq/eshu-deploy`](https://github.com/eshu-hq/eshu-deploy) provides deployment examples.
 

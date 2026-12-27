@@ -10,11 +10,10 @@ import (
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
-// supportedCoreRange is the manifest compatibleCore this collector pins,
-// matching the sdk-compatibility row for the pinned SDKs. The collector emits only
-// fields the published SDKs define, so any core in the range decodes
-// its results.
-const supportedCoreRange = ">=0.0.5 <0.2.0"
+// supportedCoreRange is the manifest compatibleCore this collector pins.
+// Release E emits the additive top-level "cursor" envelope (eshu-hq/eshu#13386),
+// which tagged cores before 0.1.1 reject fail-closed on decode.
+const supportedCoreRange = ">=0.1.1 <0.2.0"
 
 // TestCompatibilityMatrixSupportedPair proves the pinned SDK protocol
 // and manifest range hold together and a result passes the host checks.
@@ -28,8 +27,11 @@ func TestCompatibilityMatrixSupportedPair(t *testing.T) {
 	if manifest.Spec.Runtime.SDKProtocol != sdk.ProtocolVersionV1Alpha1 {
 		t.Fatalf("SDKProtocol = %q, want %q", manifest.Spec.Runtime.SDKProtocol, sdk.ProtocolVersionV1Alpha1)
 	}
-	if hostRejectsCoreRange(manifest.Spec.CompatibleCore, "0.1.0") {
-		t.Fatalf("pinned range %q must cover supported core 0.1.0", manifest.Spec.CompatibleCore)
+	if !hostRejectsCoreRange(manifest.Spec.CompatibleCore, "0.1.0") {
+		t.Fatalf("pinned range %q must reject pre-cursor core 0.1.0", manifest.Spec.CompatibleCore)
+	}
+	if hostRejectsCoreRange(manifest.Spec.CompatibleCore, "0.1.1") {
+		t.Fatalf("pinned range %q must cover supported core 0.1.1", manifest.Spec.CompatibleCore)
 	}
 	if err := hostChecks(t, manifest, loadConformanceFixture(t, "complete")); err != nil {
 		t.Fatalf("supported pair rejected: %v", err)
