@@ -63,8 +63,8 @@ What the collector stores in the cursor (no URL, key, id, or secret):
 
 | Field | Value |
 |---|---|
-| `cursor_value` | the `freshness_hint` content digest of the last full read |
-| `watermark_at` | claim start minus 5 minutes, rounded down to the minute |
+| `cursor_value` | the `freshness_hint` content digest of the last complete read, or `confluence-unconfirmed` after a partial or degraded commit |
+| `watermark_at` | claim start minus 5 minutes, rounded down to the minute (omitted on an unconfirmed sentinel) |
 | `metadata.config_fingerprint` | SHA-256 of the non-secret space, filter, cap, and attestation settings, the scope ID, and the extractor and schema versions |
 | `metadata.digest_version` | `confluence-cursor-v1` |
 | `metadata.full_at` | when the last full read ran |
@@ -86,11 +86,16 @@ or a permission change, because none of them modifies a remaining page. The
 timestamp is missing, unreadable, or in the future) the next claim reads the
 whole space and any removed page leaves the snapshot.
 
-A `partial` result (skipped pages, a truncated walk) sends `cursor: {"hold": true}`
-so the stored cursor stays put. A `retryable` or `terminal` result never carries
-a cursor. Each claim writes one `scope_cursor` line to stderr with a closed
-`cursor_decision` (`miss`, `unchanged`, `advanced`, `held`, `ignored_invalid`,
-or `backstop_forced`).
+A committed `partial` result (skipped pages, a truncated walk) or degraded
+`complete` result advances the cursor to the explicit unconfirmed sentinel
+`cursor: {"cursor_value": "confluence-unconfirmed"}` (`hold` false, with
+`watermark_at`, `etag`, `serial`, and `metadata` omitted). Core clears the
+stored watermark and metadata on that advance so the next claim skips the
+modified-date probe, never returns `unchanged` against a pre-partial cursor,
+and performs a full read to restore any skipped pages. A `retryable` or
+`terminal` result never carries a cursor. Each claim writes one `scope_cursor`
+line to stderr with a closed `cursor_decision` (`miss`, `unchanged`,
+`advanced`, `held`, `ignored_invalid`, or `backstop_forced`).
 
 ## Authentication and minimum permissions
 

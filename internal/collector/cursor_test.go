@@ -233,6 +233,30 @@ func TestGuardOrAgeForcesFullEmit(t *testing.T) {
 			at:         testNow().Add(time.Minute),
 			wantReason: "clock_skew", wantDecide: scopecursor.DecisionBackstopForced,
 		},
+		"full_at in the future with whitespace": {
+			mutate: func(_ *Config, in *CursorInput) {
+				in.State.Metadata[scopecursor.MetaFullAt] = "  2030-01-01T00:00:00Z  "
+			},
+			at:         testNow().Add(time.Minute),
+			wantReason: "clock_skew", wantDecide: scopecursor.DecisionBackstopForced,
+		},
+		"unconfirmed sentinel": {
+			mutate: func(_ *Config, in *CursorInput) {
+				in.State = scopecursor.State{CursorValue: CursorUnconfirmedSentinel}
+			},
+			at:         testNow().Add(time.Minute),
+			wantReason: "unconfirmed", wantDecide: scopecursor.DecisionMiss,
+		},
+		"empty cursor value": {
+			mutate:     func(_ *Config, in *CursorInput) { in.State.CursorValue = "" },
+			at:         testNow().Add(time.Minute),
+			wantReason: "empty_cursor", wantDecide: scopecursor.DecisionAdvanced,
+		},
+		"whitespace cursor value": {
+			mutate:     func(_ *Config, in *CursorInput) { in.State.CursorValue = "   " },
+			at:         testNow().Add(time.Minute),
+			wantReason: "empty_cursor", wantDecide: scopecursor.DecisionAdvanced,
+		},
 		"watermark in the future": {
 			mutate: func(_ *Config, in *CursorInput) {
 				future := testNow().Add(48 * time.Hour)
@@ -391,5 +415,25 @@ func TestFullScanWithChangedDigestEmitsWhenProbeFailsOpen(t *testing.T) {
 	}
 	if outcome.Decision != scopecursor.DecisionAdvanced {
 		t.Errorf("Decision = %q, want advanced", outcome.Decision)
+	}
+}
+
+func TestFullAtOfTrimsWhitespace(t *testing.T) {
+	t.Parallel()
+
+	site := twoPageSite(t)
+	cfg := testConfig(site)
+	_, first := collectAt(t, cfg, testNow(), CursorInput{})
+	in := inputFrom(t, first.Update)
+	in.State.Metadata = map[string]string{
+		scopecursor.MetaConfigFingerprint: first.Update.Metadata[scopecursor.MetaConfigFingerprint],
+		scopecursor.MetaDigestVersion:     first.Update.Metadata[scopecursor.MetaDigestVersion],
+		scopecursor.MetaFullAt:            "  " + first.Update.Metadata[scopecursor.MetaFullAt] + "  ",
+	}
+
+	result, outcome := collectAt(t, cfg, testNow().Add(10*time.Minute), in)
+	assertUnchanged(t, result)
+	if outcome.Update == nil || outcome.Update.Metadata[scopecursor.MetaFullAt] != first.Update.Metadata[scopecursor.MetaFullAt] {
+		t.Errorf("full_at = %+v, want %q preserved", outcome.Update, first.Update.Metadata[scopecursor.MetaFullAt])
 	}
 }

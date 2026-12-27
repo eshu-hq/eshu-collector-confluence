@@ -78,7 +78,8 @@ type Handled struct {
 	// stderr debug lines (not visible to host operators). Empty on success.
 	Detail string
 	// Cursor is the optional top-level cursor update to emit beside Result:
-	// nil on a retryable or terminal result, a hold on a partial one.
+	// nil on a retryable or terminal result, and an unconfirmed sentinel
+	// advance on a partial or degraded commit.
 	Cursor *scopecursor.Update
 	// CursorDecision is the closed cursor_decision label for the stderr
 	// diagnostic line; empty when there is nothing to log.

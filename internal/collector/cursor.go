@@ -5,6 +5,7 @@ package collector
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
@@ -17,6 +18,12 @@ const (
 	// digest (the generation freshness hint). Bump it to force every stored
 	// cursor to miss.
 	CursorDigestVersion = "confluence-cursor-v1"
+	// CursorUnconfirmedSentinel is the cursor_value emitted on any committed
+	// partial or degraded read. Advancing to this sentinel (hold=false with
+	// empty watermark_at, etag, serial, and metadata) clears the prior
+	// watermark and metadata in core Eshu so the next claim runs a full read
+	// instead of falsely short-circuiting against a pre-partial cursor.
+	CursorUnconfirmedSentinel = "confluence-unconfirmed"
 	// DefaultFullReconcileMaxAge is the longest a stored cursor may short-
 	// circuit a claim before a full space read is forced. The watermark probe
 	// cannot see a trashed or archived page, a move out of the space, or a
@@ -35,6 +42,8 @@ const (
 // Closed reason tokens that accompany a cursor decision on stderr.
 const (
 	reasonNoCursor      = "no_cursor"
+	reasonUnconfirmed   = "unconfirmed"
+	reasonEmptyCursor   = "empty_cursor"
 	reasonGuardMismatch = "guard_mismatch"
 	reasonBackstopDue   = "backstop_due"
 	reasonClockSkew     = "clock_skew"
@@ -44,6 +53,7 @@ const (
 	reasonDigestMatch   = "digest_match"
 	reasonProbeMatch    = "probe_match"
 	reasonPartial       = "partial"
+	reasonDegraded      = "degraded"
 )
 
 // CursorInput is the host-owned cursor state for one claim, as extracted from
@@ -60,8 +70,9 @@ type CursorInput struct {
 // CursorOutcome is what one claim reports about the cursor: the optional
 // top-level cursor update for the result and the decision for stderr.
 type CursorOutcome struct {
-	// Update is nil on retryable and terminal results, a hold on a partial
-	// result, and an advance or refresh otherwise.
+	// Update is nil on retryable and terminal results, an unconfirmed sentinel
+	// advance on a partial or degraded result, and a digest advance or refresh
+	// otherwise.
 	Update *scopecursor.Update
 	// Decision is the closed cursor_decision label; empty when nothing
 	// needs logging.
@@ -108,6 +119,10 @@ func (c *Collector) planCursor(cfg Config, claim sdk.Claim, in CursorInput, now 
 		plan.decision, plan.reason = scopecursor.DecisionIgnoredInvalid, in.InvalidReason
 	case !in.Found:
 		plan.decision, plan.reason = scopecursor.DecisionMiss, reasonNoCursor
+	case strings.TrimSpace(state.CursorValue) == CursorUnconfirmedSentinel:
+		plan.decision, plan.reason = scopecursor.DecisionMiss, reasonUnconfirmed
+	case strings.TrimSpace(state.CursorValue) == "":
+		plan.reason = reasonEmptyCursor
 	case !scopecursor.GuardMatch(state, plan.fingerprint, CursorDigestVersion):
 		plan.reason = reasonGuardMismatch
 	case fullAtAhead(state, now):
@@ -135,7 +150,7 @@ func fullAtAhead(state scopecursor.State, now time.Time) bool {
 }
 
 func fullAtOf(state scopecursor.State) (time.Time, bool) {
-	raw := state.Metadata[scopecursor.MetaFullAt]
+	raw := strings.TrimSpace(state.Metadata[scopecursor.MetaFullAt])
 	if raw == "" {
 		return time.Time{}, false
 	}
@@ -206,17 +221,47 @@ func unchangedResult(claim sdk.Claim, startedAt, finishedAt time.Time) sdk.Resul
 	return result
 }
 
+// unconfirmedSentinel returns an explicit advance that clears watermark_at and
+// metadata in core's cursor store so the next claim runs a full read.
+func unconfirmedSentinel() *scopecursor.Update {
+	return &scopecursor.Update{CursorValue: CursorUnconfirmedSentinel}
+}
+
+// isDegradedResult reports whether a committed result is partial or carries
+// warning/partial status metadata that makes the snapshot unconfirmed.
+func isDegradedResult(result sdk.Result) bool {
+	if result.State == sdk.ResultPartial {
+		return true
+	}
+	for _, status := range result.Statuses {
+		if status.Partial || status.WarningCount > 0 || status.Class == sdk.StatusWarning {
+			return true
+		}
+	}
+	return false
+}
+
 // afterFullRead turns the result of an authoritative full read into the final
-// result and cursor. A degraded read holds the cursor; a complete read whose
-// digest still equals the stored one (under a trusted cursor) ends unchanged;
-// any other complete read advances it.
+// result and cursor. A partial or degraded commit advances to the unconfirmed
+// sentinel (clearing watermark and metadata so the next claim runs a full
+// read); a clean complete read whose digest equals the stored one (under a
+// trusted cursor) ends unchanged; any other clean complete read advances it.
 func afterFullRead(claim sdk.Claim, startedAt, finishedAt time.Time, plan cursorPlan, state scopecursor.State, result sdk.Result, probeReason string) (sdk.Result, CursorOutcome) {
 	switch result.State {
-	case sdk.ResultPartial:
-		return result, CursorOutcome{Update: scopecursor.Hold(), Decision: scopecursor.DecisionHeld, Reason: reasonPartial}
-	case sdk.ResultComplete:
+	case sdk.ResultPartial, sdk.ResultComplete:
 	default:
 		return result, CursorOutcome{}
+	}
+	if isDegradedResult(result) {
+		reason := reasonPartial
+		if result.State != sdk.ResultPartial {
+			reason = reasonDegraded
+		}
+		return result, CursorOutcome{
+			Update:   unconfirmedSentinel(),
+			Decision: scopecursor.DecisionAdvanced,
+			Reason:   reason,
+		}
 	}
 	digest := result.Generation.FreshnessHint
 	update := &scopecursor.Update{
@@ -224,7 +269,7 @@ func afterFullRead(claim sdk.Claim, startedAt, finishedAt time.Time, plan cursor
 		WatermarkAt: watermarkFor(startedAt).Format(time.RFC3339),
 		Metadata:    scopecursor.NewMetadata(plan.fingerprint, CursorDigestVersion, startedAt, nil),
 	}
-	if plan.resume && state.CursorValue != "" && state.CursorValue == digest {
+	if plan.resume && state.CursorValue != "" && state.CursorValue != CursorUnconfirmedSentinel && state.CursorValue == digest {
 		return unchangedResult(claim, startedAt, finishedAt),
 			CursorOutcome{Update: update, Decision: scopecursor.DecisionUnchanged, Reason: reasonDigestMatch}
 	}

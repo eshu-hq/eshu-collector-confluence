@@ -55,11 +55,13 @@ func (c *Collector) Collect(ctx context.Context, claim sdk.Claim) sdk.Result {
 // in play. Given a valid, guard-matched cursor younger than the full-reconcile
 // age cap, a space-mode claim first asks Confluence whether any page changed
 // since the stored watermark and, if none did, returns an unchanged result
-// without reading a page. Any doubt (a changed config, an aged-out or skewed
-// cursor, an unsupported or failed probe, a modified page) runs the full
-// authoritative read, which can still end unchanged when its content digest
-// equals the stored one. Partial results hold the cursor; retryable and
-// terminal results never carry one.
+// without reading a page. Any doubt (a changed config, an unconfirmed sentinel,
+// an aged-out or skewed cursor, an unsupported or failed probe, a modified
+// page) runs the full authoritative read, which can still end unchanged when
+// its content digest equals the stored one. Partial or degraded results
+// advance the cursor to the unconfirmed sentinel (clearing watermark and
+// metadata so the next claim runs a full read); retryable and terminal results
+// never carry a cursor.
 func (c *Collector) CollectWithCursor(ctx context.Context, claim sdk.Claim, in CursorInput) (sdk.Result, CursorOutcome) {
 	clock := c.Clock
 	if clock == nil {

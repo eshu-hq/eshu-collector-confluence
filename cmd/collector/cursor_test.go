@@ -100,10 +100,10 @@ func TestStdioMalformedHostCursorIsASafeMiss(t *testing.T) {
 	}
 }
 
-func TestStdioPartialHoldsAndTerminalCarriesNoCursor(t *testing.T) {
+func TestStdioPartialEmitsUnconfirmedSentinelAndTerminalCarriesNoCursor(t *testing.T) {
 	t.Parallel()
 
-	t.Run("partial holds", func(t *testing.T) {
+	t.Run("partial emits unconfirmed sentinel", func(t *testing.T) {
 		t.Parallel()
 		mux := http.NewServeMux()
 		mux.HandleFunc("/wiki/api/v2/spaces/12345", func(w http.ResponseWriter, _ *http.Request) {
@@ -116,14 +116,14 @@ func TestStdioPartialHoldsAndTerminalCarriesNoCursor(t *testing.T) {
 		server := httptest.NewServer(mux)
 		t.Cleanup(server.Close)
 		result, raw, stderr := runWith(t, requestJSON(t, server.URL))
-		if result.State != sdk.ResultPartial || result.Cursor == nil || !result.Cursor.Hold {
-			t.Fatalf("State = %q cursor %+v, want partial with hold", result.State, result.Cursor)
+		if result.State != sdk.ResultPartial || result.Cursor == nil || result.Cursor.Hold {
+			t.Fatalf("State = %q cursor %+v, want partial with non-hold unconfirmed sentinel", result.State, result.Cursor)
 		}
-		if !strings.Contains(raw, `"cursor":{"hold":true}`) {
-			t.Errorf("stdout = %s, want the exact hold cursor", raw)
+		if !strings.Contains(raw, `"cursor":{"cursor_value":"confluence-unconfirmed"}`) {
+			t.Errorf("stdout = %s, want exact unconfirmed sentinel cursor", raw)
 		}
-		if !strings.Contains(stderr, `"cursor_decision":"held"`) {
-			t.Errorf("stderr = %q, want a held decision line", stderr)
+		if !strings.Contains(stderr, `"cursor_decision":"advanced"`) || !strings.Contains(stderr, `"reason":"partial"`) {
+			t.Errorf("stderr = %q, want an advanced partial decision line", stderr)
 		}
 	})
 	t.Run("terminal bad credentials", func(t *testing.T) {
