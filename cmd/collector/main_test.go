@@ -16,6 +16,7 @@ import (
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 
 	"github.com/eshu-hq/eshu-collector-confluence/internal/collector"
+	"github.com/eshu-hq/eshu-collector-confluence/internal/scopecursor"
 )
 
 const secret = "cmd-canary-token-42"
@@ -83,10 +84,13 @@ func TestRunStdioWritesExactlyOneResultToStdout(t *testing.T) {
 	}
 	decoder := json.NewDecoder(&stdout)
 	decoder.DisallowUnknownFields()
-	var result sdk.Result
-	if err := decoder.Decode(&result); err != nil {
-		t.Fatalf("stdout is not one SDK result: %v", err)
+	// The result may carry the additive top-level cursor object and nothing
+	// else beyond the SDK result fields.
+	var wire scopecursor.WireResult
+	if err := decoder.Decode(&wire); err != nil {
+		t.Fatalf("stdout is not one SDK result with an optional cursor: %v", err)
 	}
+	result := wire.Result
 	if decoder.More() {
 		t.Fatal("stdout carries more than one JSON document")
 	}

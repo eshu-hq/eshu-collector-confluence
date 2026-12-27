@@ -51,6 +51,47 @@ There is no `updated_since` setting. Each claim emits the complete current page
 set as a successor snapshot generation, and Eshu core skips no-op commits when
 `freshness_hint` matches the active generation.
 
+## Host scope cursor
+
+The extension host can store a small cursor per scope and inject it into each
+claim as `host_scope_cursor`. The collector strips that key before it decodes
+the activation config, so it is not an operator setting. A malformed or
+oversized injected value is treated as a cursor miss and the claim runs a full
+read; it never ends terminal.
+
+What the collector stores in the cursor (no URL, key, id, or secret):
+
+| Field | Value |
+|---|---|
+| `cursor_value` | the `freshness_hint` content digest of the last full read |
+| `watermark_at` | claim start minus 5 minutes, rounded down to the minute |
+| `metadata.config_fingerprint` | SHA-256 of the non-secret space, filter, cap, and attestation settings, the scope ID, and the extractor and schema versions |
+| `metadata.digest_version` | `confluence-cursor-v1` |
+| `metadata.full_at` | when the last full read ran |
+
+In single-space mode, a claim whose cursor matches both guards and whose
+`full_at` is under 6 hours old first asks Confluence for the most recently
+modified current page of the space (one record, `sort=-modified-date`). If that
+page was last modified before `watermark_at`, the claim returns `unchanged`
+with zero facts and keeps `full_at`. Otherwise, and whenever the probe fails,
+returns nothing usable, or the client cannot probe, the collector reads the
+whole space. If that read's digest equals the stored one the claim still ends
+`unchanged`; if not, it emits the full snapshot and advances the cursor.
+Discovery and page-tree modes skip the probe but still end `unchanged` when the
+full read's digest matches.
+
+The probe cannot see a trashed or archived page, a page moved out of the space,
+or a permission change, because none of them modifies a remaining page. The
+6-hour age cap bounds that blind spot: once `full_at` is 6 hours old (or its
+timestamp is missing, unreadable, or in the future) the next claim reads the
+whole space and any removed page leaves the snapshot.
+
+A `partial` result (skipped pages, a truncated walk) sends `cursor: {"hold": true}`
+so the stored cursor stays put. A `retryable` or `terminal` result never carries
+a cursor. Each claim writes one `scope_cursor` line to stderr with a closed
+`cursor_decision` (`miss`, `unchanged`, `advanced`, `held`, `ignored_invalid`,
+or `backstop_forced`).
+
 ## Authentication and minimum permissions
 
 Secrets never live in YAML or JSON config; `config.credentials` names worker
