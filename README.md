@@ -63,14 +63,11 @@ go run ./cmd/collector --sdk-stdio < request.example.json
 
 | Page | Summary |
 | --- | --- |
-| [Docs index](docs/README.md) | Documentation overview |
 | [Getting started](docs/getting-started/README.md) | Enabling an activation and running a first claim |
-| [Concepts](docs/concepts/README.md) | Snapshot model, claim lifecycle, scope identity, and producer grants |
+| [Concepts](docs/concepts/README.md) | Snapshot model, fact kinds, claim lifecycle, auth flow, scope identity, and producer grants |
 | [Configuration](docs/reference/configuration.md) | Settings, credentials, limits, scope IDs, and module pins |
-| [Facts](docs/reference/facts.md) | Emitted fact kinds, schema versions, and confidence |
 | [Seed and enable](docs/guides/seed-and-enable.md) | Seeding the image, recording grants, and enabling an activation |
-| [Operate](docs/guides/operate.md) | Host result signals and every failure class |
-| [Troubleshoot](docs/guides/troubleshoot.md) | Diagnosing recurring failures and pre-cutover checks |
+| [Operate](docs/guides/operate.md) | Host result signals, failure classes, and troubleshooting |
 | [Release](docs/guides/release.md) | Building, testing, tagging, and verifying a published image |
 | [Example config](config.example.yaml) | Host activation template for one Confluence scope |
 | [Example request](request.example.json) | Sanitized `collector-sdk/v1alpha1` stdio request fixture |
