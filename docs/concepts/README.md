@@ -19,12 +19,17 @@ page body.
 
 ## Four documentation fact kinds
 
-The emitted kinds and schema versions are listed in the
-[facts reference](../reference/facts.md) and declared in
-[manifest.yaml](../../manifest.yaml). All four carry `observed` source
-confidence under component `dev.eshu.collector.confluence` (`0.3.0`, collector
-kind `documentation`, compatible core `>=0.1.1 <0.2.0`, protocol
-`collector-sdk/v1alpha1` over the `process` adapter).
+This table mirrors [manifest.yaml](../../manifest.yaml). All four carry
+`observed` source confidence under component `dev.eshu.collector.confluence`
+(`0.3.0`, collector kind `documentation`, compatible core `>=0.1.1 <0.2.0`,
+protocol `collector-sdk/v1alpha1` over the `process` adapter).
+
+| Fact kind | Schema | Confidence | One fact is |
+| --- | --- | --- | --- |
+| `documentation_source` | `1.0.0` | `observed` | the space or page tree (one per claim) |
+| `documentation_document` | `1.0.0` | `observed` | one page |
+| `documentation_section` | `1.1.0` | `observed` | one page body |
+| `documentation_link` | `1.0.0` | `observed` | one link in a page body |
 
 ## Claim lifecycle
 
@@ -50,6 +55,20 @@ skips storing a duplicate snapshot when the hint matches the active generation.
 With a host cursor the collector can also end a claim `unchanged` (zero facts);
 see [host scope cursor](../reference/configuration.md#host-scope-cursor).
 Failure classes are listed in [operate](../guides/operate.md).
+
+## Auth and permissions
+
+```mermaid
+flowchart LR
+  Env["EMAIL + API_TOKEN or BEARER_TOKEN"] -->|"Basic or Bearer (Bearer wins)"| Col["internal/collector"]
+  Col -->|"GET only (REST v2)"| Conf["Confluence Cloud API"]
+  Conf -->|"read:space/page:confluence"| Data["Spaces and page trees"]
+  Conf -->|"401"| Auth["terminal auth-failed"]
+  Conf -->|"403 / 404"| Perm["terminal permission-denied"]
+```
+
+Only `GET` requests leave this collector; `read:hierarchical-content:confluence`
+is also required when `source.root_page_id` page-tree mode is used.
 
 ## Scope identity and producer grants
 

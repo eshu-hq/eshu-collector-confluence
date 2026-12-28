@@ -68,6 +68,5 @@ Minimum read-only permissions:
    least `5m`.
 
 Next: [concepts](../concepts/README.md),
-[configuration reference](../reference/configuration.md),
-[facts reference](../reference/facts.md), and
-[troubleshoot](../guides/troubleshoot.md).
+[configuration reference](../reference/configuration.md), and
+[operate](../guides/operate.md#troubleshooting).
