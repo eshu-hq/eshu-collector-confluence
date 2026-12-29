@@ -33,6 +33,20 @@ const (
 	maxRetryAfter = time.Hour
 )
 
+// PageTreeSkips counts page-tree descendants omitted by ListPageTree, split by
+// exact closed-set skip reason.
+type PageTreeSkips struct {
+	MissingID  int
+	NonPage    int
+	NonCurrent int
+}
+
+// Total returns the total number of descendants skipped during page-tree
+// listing across all reasons.
+func (s PageTreeSkips) Total() int {
+	return s.MissingID + s.NonPage + s.NonCurrent
+}
+
 // Client reads bounded Confluence source evidence with GET requests only.
 // ListSpacePages and ListPageTree take a per-request limit and a total-record
 // cap across the whole cursor walk and report whether that cap (or a defensive
@@ -41,7 +55,7 @@ type Client interface {
 	GetSpace(ctx context.Context, id string) (Space, error)
 	ListSpaces(ctx context.Context, limit int, maxTotalSpaces int) (spaces []Space, truncated bool, err error)
 	ListSpacePages(ctx context.Context, spaceID string, limit int, maxTotalPages int) (pages []Page, truncated bool, err error)
-	ListPageTree(ctx context.Context, rootPageID string, limit int, maxTotalPages int) (ids []string, skipped int, truncated bool, err error)
+	ListPageTree(ctx context.Context, rootPageID string, limit int, maxTotalPages int) (ids []string, skipped PageTreeSkips, truncated bool, err error)
 	GetPage(ctx context.Context, id string) (Page, error)
 }
 
@@ -340,8 +354,8 @@ func statusClass(status int) string {
 }
 
 // requestStats counts provider requests by bounded operation and outcome. It
-// feeds the per-claim stderr debug line; it carries no URL or id.
-// Workers call record concurrently, so it is mutex-guarded.
+// carries no URL or id. Workers call record concurrently, so it is
+// mutex-guarded.
 type requestStats struct {
 	mu     sync.Mutex
 	counts map[string]int64

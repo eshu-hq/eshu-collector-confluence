@@ -9,11 +9,14 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
 	"strings"
 	"testing"
 
+	sdk "github.com/eshu-hq/eshu-sdk/collector"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
+	"github.com/eshu-hq/eshu-collector-confluence/internal/collector"
 	"github.com/eshu-hq/eshu-collector-confluence/internal/scopecursor"
 )
 
@@ -143,4 +146,117 @@ func TestTrap6ZeroLeakCanariesAcrossStderrStdoutMetricsAndSpans(t *testing.T) {
 			assertNoCanaries(t, name+" error", err.Error(), neverInTelemetryOrStderr)
 		}
 	})
+}
+
+// TestBuiltBinaryRefusedOTLPEndpointKeepsCanonicalStderrAndZeroLeaks builds the
+// real ./cmd/collector binary and runs --sdk-stdio against a refused HTTP OTLP
+// endpoint (127.0.0.1:1, http/protobuf), verifying every real stderr line
+// parses as canonical JSON and zero OTLP endpoint or secret canaries leak.
+func TestBuiltBinaryRefusedOTLPEndpointKeepsCanonicalStderrAndZeroLeaks(t *testing.T) {
+	t.Parallel()
+
+	const (
+		otlpEndpoint     = "http://127.0.0.1:1"
+		basicTokenCanary = "CANARY_SUBPROC_BASIC_SECRET_8421"
+		emailCanary      = "subproc.canary@secret-corp.invalid"
+		spaceKeyCanary   = "SUBPROCSECRETKEY"
+		pageTitleCanary  = "Subprocess Confidential Page Title 909"
+		pageBodyCanary   = "SUBPROC_SECRET_BODY_CANARY_919"
+	)
+
+	mux := http.NewServeMux()
+	writeJSON := func(w http.ResponseWriter, v any) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(v)
+	}
+	page := map[string]any{
+		"id": "1001", "status": "current", "title": pageTitleCanary, "spaceId": "12345",
+		"version": map[string]any{"number": 1, "createdAt": "2026-09-01T10:00:00.000Z"},
+		"body": map[string]any{"storage": map[string]any{
+			"value":          `<p>` + pageBodyCanary + `</p>`,
+			"representation": "storage",
+		}},
+		"_links": map[string]any{"webui": "/spaces/" + spaceKeyCanary + "/pages/1001"},
+	}
+	mux.HandleFunc("/wiki/api/v2/spaces/12345", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, map[string]any{"id": "12345", "key": spaceKeyCanary, "name": "Secret Space"})
+	})
+	mux.HandleFunc("/wiki/api/v2/spaces/12345/pages", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, map[string]any{"results": []any{page}, "_links": map[string]any{}})
+	})
+	mux.HandleFunc("/wiki/api/v2/pages/1001", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, page) })
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+
+	binary := builtBinary(t)
+	cmd := exec.CommandContext(t.Context(), binary, "--sdk-stdio")
+	cmd.Stdin = strings.NewReader(requestJSON(t, server.URL))
+	cmd.Env = []string{
+		"ESHU_CONFLUENCE_EMAIL=" + emailCanary,
+		"ESHU_CONFLUENCE_API_TOKEN=" + basicTokenCanary,
+		"OTEL_EXPORTER_OTLP_ENDPOINT=" + otlpEndpoint,
+		"OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf",
+		"TRACEPARENT=" + testTraceparent,
+	}
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("collector subprocess failed: %v\nstderr=%s", err, stderr.String())
+	}
+
+	var wire scopecursor.WireResult
+	if err := json.Unmarshal(stdout.Bytes(), &wire); err != nil {
+		t.Fatalf("Unmarshal(stdout) error = %v\nstdout=%s", err, stdout.String())
+	}
+	if wire.State != sdk.ResultComplete {
+		t.Fatalf("State = %q, want complete", wire.State)
+	}
+	if wire.Telemetry == nil || len(wire.Telemetry.Counters) == 0 {
+		t.Fatalf("Result.Telemetry = %+v, want populated telemetry", wire.Telemetry)
+	}
+
+	records := parseCanonicalStderr(t, stderr.String())
+	if len(records) == 0 {
+		t.Fatal("expected canonical stderr records from subprocess")
+	}
+	var sawClaimCompleted, sawBootstrapFailed bool
+	for _, rec := range records {
+		if rec["event_name"] == "collector.claim.completed" {
+			sawClaimCompleted = true
+		}
+		if rec["event_name"] == "collector.telemetry.bootstrap_failed" {
+			sawBootstrapFailed = true
+		}
+		if rec["trace_id"] != testTraceID {
+			t.Errorf("subprocess stderr trace_id = %v, want %s", rec["trace_id"], testTraceID)
+		}
+	}
+	if !sawClaimCompleted {
+		t.Errorf("stderr missing collector.claim.completed:\n%s", stderr.String())
+	}
+	if sawBootstrapFailed {
+		t.Errorf("OTLP HTTP bootstrap unexpectedly failed instead of attempting export:\n%s", stderr.String())
+	}
+
+	telJSON, _ := json.Marshal(wire.Telemetry)
+	neverInStderrOrTel := []string{
+		otlpEndpoint, "127.0.0.1:1", "v1/traces", "connection refused",
+		basicTokenCanary, emailCanary, spaceKeyCanary, pageTitleCanary, pageBodyCanary, server.URL,
+	}
+	for _, leak := range neverInStderrOrTel {
+		if strings.Contains(stderr.String(), leak) {
+			t.Errorf("subprocess stderr leaked %q:\n%s", leak, stderr.String())
+		}
+		if strings.Contains(string(telJSON), leak) {
+			t.Errorf("subprocess Result.Telemetry leaked %q:\n%s", leak, string(telJSON))
+		}
+	}
+	for _, leak := range []string{otlpEndpoint, "127.0.0.1:1", basicTokenCanary, emailCanary} {
+		if strings.Contains(stdout.String(), leak) {
+			t.Errorf("subprocess stdout leaked %q:\n%s", leak, stdout.String())
+		}
+	}
+	if _, err := sdk.NewValidator(collector.Contract()).ValidateResult(wire.Result); err != nil {
+		t.Fatalf("ValidateResult() error = %v", err)
+	}
 }

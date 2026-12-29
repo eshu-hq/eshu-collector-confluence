@@ -37,7 +37,7 @@ type Collector struct {
 }
 
 // Requests returns provider request counts by operation and outcome for the
-// last Collect call, for the stderr debug line. It holds no URL or id.
+// last Collect call. It holds no URL or id.
 func (c *Collector) Requests() map[string]int64 {
 	if c.stats == nil {
 		return map[string]int64{}

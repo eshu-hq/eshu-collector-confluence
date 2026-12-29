@@ -68,6 +68,10 @@ explicit closed-set allowlist:
 | `eshu_dp_confluence_collector_pages_skipped_total` | Counter | `1` | `reason` | — |
 | `eshu_dp_confluence_collector_result_bytes` | Histogram | `By` | `state` | `1024, 4096, 16384, 65536, 262144, 1048576, 2097152, 4194304` |
 
+`eshu_dp_confluence_collector_result_bytes` records the pre-telemetry compact
+JSON payload size of each collector result in bytes (measured before attaching
+`Result.Telemetry`).
+
 ### Closed label vocabularies
 
 - `state`: `complete`, `partial`, `unchanged`, `retryable`, `terminal`, `unknown`
@@ -88,7 +92,7 @@ explicit closed-set allowlist:
 - `fact_kind`: `documentation_source`, `documentation_document`,
   `documentation_section`, `documentation_link`, `other`
 - `reason` (pages skipped): `permission_denied`, `oversize_page`,
-  `result_budget`, `non_current`, `missing_id`, `other`
+  `result_budget`, `non_current`, `missing_id`, `non_page`, `other`
 
 ## Spans
 
@@ -121,13 +125,23 @@ carrying `timestamp`, `severity_text`, `message`, `service_name`,
   `state`, `failure_class`, `fact_count`, `warning_count`, `attempt`,
   `elapsed_ms`, optional `retry_after_seconds`)
 - `scope_cursor`: closed `cursor_decision` and optional closed `reason`
-- `collector.telemetry.dropped`: `WARN` when `Result.Telemetry` is dropped to
-  preserve `limits.max_result_bytes` (`reason="max_result_bytes_exceeded"`)
-- `collector.telemetry.bootstrap_failed`, `collector.telemetry.collect_failed`,
-  `collector.telemetry.shutdown_failed`: bounded `WARN` records with closed
-  reason tokens (never raw `err.Error()`)
-- `collector.invocation.refused`, `collector.result.encode_failed`: bounded
-  `ERROR` records with closed reason tokens on refused invocations
+- `collector.telemetry.dropped`: `WARN` when `Result.Telemetry` is dropped
+  before output, either to preserve `limits.max_result_bytes`
+  (`reason="max_result_bytes_exceeded"`, with `encoded_bytes` and
+  `max_result_bytes`) or when encoding the result with telemetry fails
+  (`reason="encode_failed"`)
+- `collector.telemetry.bootstrap_failed` (`reason="otel_bootstrap_failed"`),
+  `collector.telemetry.init_failed` (`reason="otel_bootstrap_failed"`),
+  `collector.telemetry.collect_failed` (`reason="collect_failed"`),
+  `collector.telemetry.shutdown_failed` (`reason="shutdown_failed"`): bounded
+  `WARN` records with closed reason tokens (never raw `err.Error()`)
+- `collector.result.encode_failed`: bounded `ERROR` record
+  (`reason="encode_failed"`) when encoding the handled `collector.Result`
+  fails before output
+- `collector.invocation.refused`: bounded `ERROR` record with a closed refusal
+  reason token (`invalid_usage`, `invalid_flags`, `request_read_failed`,
+  `request_too_large`, `request_decode_failed`, `request_trailing_data`,
+  `unsupported_protocol`, `invalid_claim`) on refused invocations
 
 ## Post-telemetry byte cap and shutdown safety
 

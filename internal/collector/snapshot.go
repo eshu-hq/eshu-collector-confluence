@@ -194,13 +194,15 @@ func readPageTree(ctx context.Context, client Client, cfg Config, telemetry *Tel
 	if err != nil {
 		return snapshot{}, fmt.Errorf("list confluence page tree: %w", err)
 	}
-	telemetry.RecordPagesSkipped(ctx, SkipReasonNonCurrent, listSkipped)
+	telemetry.RecordPagesSkipped(ctx, SkipReasonMissingID, listSkipped.MissingID)
+	telemetry.RecordPagesSkipped(ctx, SkipReasonNonPage, listSkipped.NonPage)
+	telemetry.RecordPagesSkipped(ctx, SkipReasonNonCurrent, listSkipped.NonCurrent)
 	fetched, skipped, err := fetchPages(ctx, client, ids, cfg.FetchConcurrency)
 	if err != nil {
 		return snapshot{}, err
 	}
 	telemetry.RecordPagesSkipped(ctx, SkipReasonPermissionDenied, skipped)
-	skipped += listSkipped
+	skipped += listSkipped.Total()
 	pages := make([]Page, 0, len(fetched))
 	for _, item := range fetched {
 		pages = append(pages, item.page)

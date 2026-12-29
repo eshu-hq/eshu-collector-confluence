@@ -37,12 +37,12 @@ func (c *countingClient) ListSpacePages(context.Context, string, int, int) ([]Pa
 	return c.listed, false, nil
 }
 
-func (c *countingClient) ListPageTree(context.Context, string, int, int) ([]string, int, bool, error) {
+func (c *countingClient) ListPageTree(context.Context, string, int, int) ([]string, PageTreeSkips, bool, error) {
 	ids := make([]string, 0, len(c.listed))
 	for _, page := range c.listed {
 		ids = append(ids, page.ID)
 	}
-	return ids, 0, false, nil
+	return ids, PageTreeSkips{}, false, nil
 }
 
 func (c *countingClient) GetPage(_ context.Context, id string) (Page, error) {

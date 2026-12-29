@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net/http"
 	"reflect"
 	"strings"
 	"testing"
@@ -80,6 +81,9 @@ func TestTelemetryAllowlistsEnforceClosedSets(t *testing.T) {
 	}
 	if got := AllowSkipReason(SkipReasonOversizePage); got != SkipReasonOversizePage {
 		t.Errorf("AllowSkipReason(oversize_page) = %q", got)
+	}
+	if got := AllowSkipReason(SkipReasonNonPage); got != SkipReasonNonPage {
+		t.Errorf("AllowSkipReason(non_page) = %q", got)
 	}
 	if got := AllowSkipReason(hostile); got != "other" {
 		t.Errorf("AllowSkipReason(hostile) = %q, want other", got)
@@ -354,5 +358,93 @@ func TestDecodeRequestAndHandleNeverEchoHostileInput(t *testing.T) {
 	req.ProtocolVersion = canary
 	if _, err := Handle(t.Context(), req, HandleOptions{Getenv: envFrom(basicEnv)}); !errors.Is(err, ErrUnsupportedProtocol) || strings.Contains(err.Error(), canary) {
 		t.Errorf("Handle(hostile protocol) = %v, want ErrUnsupportedProtocol without canary", err)
+	}
+}
+
+func TestListPageTreeRecordsDistinctSkipReasons(t *testing.T) {
+	t.Parallel()
+
+	reader := sdkmetric.NewManualReader()
+	mp := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader))
+	t.Cleanup(func() { _ = mp.Shutdown(context.Background()) })
+
+	tel, err := NewTelemetry(mp.Meter("test"), nil)
+	if err != nil {
+		t.Fatalf("NewTelemetry() error = %v", err)
+	}
+
+	site := newFakeSite(t)
+	site.addPage(samplePage("1", "Root"))
+	site.addPage(samplePage("10", "Current Child"))
+	site.addPage(samplePage("11", "Denied Child"))
+	site.denied["11"] = http.StatusForbidden
+
+	site.mu.Lock()
+	site.override["/wiki/api/v2/pages/1/descendants"] = func(w http.ResponseWriter, _ *http.Request) bool {
+		writeJSON(w, map[string]any{
+			"results": []map[string]any{
+				{"id": "10", "type": "page", "status": "current"},
+				{"id": "11", "type": "page", "status": "current"},
+				{"id": "", "type": "page", "status": "current"},
+				{"id": "   ", "type": "attachment", "status": "archived"},
+				{"id": "20", "type": "attachment", "status": "current"},
+				{"id": "21", "type": "blogpost", "status": "current"},
+				{"id": "22", "type": "folder", "status": "current"},
+				{"id": "30", "type": "page", "status": "archived"},
+				{"id": "31", "type": "page", "status": "draft"},
+			},
+			"_links": map[string]string{},
+		})
+		return true
+	}
+	site.mu.Unlock()
+
+	req := Request{
+		ProtocolVersion: sdk.ProtocolVersionV1Alpha1,
+		Claim:           testClaim(),
+		Contract:        Contract(),
+		Config: map[string]any{"source": map[string]any{
+			"base_url":     site.baseURL(),
+			"root_page_id": "1",
+		}},
+	}
+	handled, err := Handle(t.Context(), req, HandleOptions{
+		Getenv:    envFrom(basicEnv),
+		Clock:     fixedClock(),
+		Telemetry: tel,
+	})
+	if err != nil {
+		t.Fatalf("Handle() error = %v", err)
+	}
+	if handled.Result.State != sdk.ResultPartial {
+		t.Fatalf("State = %q, want partial", handled.Result.State)
+	}
+	if got := kindCounts(handled.Result)[FactKindDocument]; got != 2 {
+		t.Fatalf("documents = %d, want 2 (root + current child)", got)
+	}
+
+	var rm metricdata.ResourceMetrics
+	if err := reader.Collect(context.Background(), &rm); err != nil {
+		t.Fatalf("reader.Collect() error = %v", err)
+	}
+	snapshot, err := sdkotel.ConvertResourceMetrics(rm)
+	if err != nil {
+		t.Fatalf("ConvertResourceMetrics() error = %v", err)
+	}
+
+	gotSkips := map[string]float64{}
+	for _, c := range snapshot.Counters {
+		if c.Name == MetricPagesSkippedTotal {
+			gotSkips[c.Labels["reason"]] += c.Value
+		}
+	}
+	wantSkips := map[string]float64{
+		SkipReasonMissingID:        2,
+		SkipReasonNonPage:          3,
+		SkipReasonNonCurrent:       2,
+		SkipReasonPermissionDenied: 1,
+	}
+	if !reflect.DeepEqual(gotSkips, wantSkips) {
+		t.Errorf("%s counts = %v, want %v", MetricPagesSkippedTotal, gotSkips, wantSkips)
 	}
 }

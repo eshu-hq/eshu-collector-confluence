@@ -48,8 +48,8 @@ func (p *deadlineProbe) ListSpaces(context.Context, int, int) ([]Space, bool, er
 	return nil, false, p.fail()
 }
 
-func (p *deadlineProbe) ListPageTree(context.Context, string, int, int) ([]string, int, bool, error) {
-	return nil, 0, false, p.fail()
+func (p *deadlineProbe) ListPageTree(context.Context, string, int, int) ([]string, PageTreeSkips, bool, error) {
+	return nil, PageTreeSkips{}, false, p.fail()
 }
 
 func (p *deadlineProbe) GetPage(context.Context, string) (Page, error) {

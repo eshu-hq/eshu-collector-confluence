@@ -46,6 +46,7 @@ const (
 	SkipReasonResultBudget     = "result_budget"
 	SkipReasonNonCurrent       = "non_current"
 	SkipReasonMissingID        = "missing_id"
+	SkipReasonNonPage          = "non_page"
 )
 
 // Closed-set reason tokens used for canonical stderr logs and refusal spans.
@@ -142,7 +143,7 @@ func NewTelemetry(meter metric.Meter, tracer trace.Tracer) (*Telemetry, error) {
 	if t.resultBytes, err = meter.Int64Histogram(
 		MetricResultBytes,
 		metric.WithUnit("By"),
-		metric.WithDescription("Compact JSON wire size of collector results in bytes."),
+		metric.WithDescription("Pre-telemetry compact JSON payload size of collector results in bytes."),
 		metric.WithExplicitBucketBoundaries(ResultBytesBuckets...),
 	); err != nil {
 		return nil, fmt.Errorf("register %s: %w", MetricResultBytes, err)
@@ -258,7 +259,8 @@ func (t *Telemetry) RecordPagesSkipped(ctx context.Context, reason string, count
 	))
 }
 
-// RecordResultBytes observes the compact wire JSON size of the result in bytes.
+// RecordResultBytes observes the pre-telemetry compact JSON payload size of
+// the result in bytes.
 func (t *Telemetry) RecordResultBytes(ctx context.Context, state sdk.ResultState, byteCount int64) {
 	if t == nil || t.resultBytes == nil || byteCount < 0 {
 		return
@@ -406,7 +408,8 @@ func AllowSkipReason(reason string) string {
 		SkipReasonOversizePage,
 		SkipReasonResultBudget,
 		SkipReasonNonCurrent,
-		SkipReasonMissingID:
+		SkipReasonMissingID,
+		SkipReasonNonPage:
 		return reason
 	default:
 		return "other"
