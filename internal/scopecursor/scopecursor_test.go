@@ -316,11 +316,4 @@ func TestEncodeAndPagedMarshalRules(t *testing.T) {
 	if _, err := MarshalPagedResult(base, map[string]any{"more": false}, false, &Update{CursorValue: "x"}); err != nil {
 		t.Fatalf("MarshalPagedResult(more=false, cursor) unexpected error: %v", err)
 	}
-
-	// LogDecision emits bounded JSON line.
-	var logBuf bytes.Buffer
-	LogDecision(&logBuf, DecisionIgnoredInvalid, InvalidReasonBoundsExceeded)
-	if !strings.Contains(logBuf.String(), `"cursor_decision":"ignored_invalid"`) {
-		t.Fatalf("unexpected log line: %s", logBuf.String())
-	}
 }

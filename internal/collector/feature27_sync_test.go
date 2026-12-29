@@ -151,8 +151,8 @@ func TestListPageTreeCountsNonCurrentDescendantsSkipped(t *testing.T) {
 	if len(ids) != 2 || ids[0] != "1" || ids[1] != "4" {
 		t.Errorf("ids = %v, want [1 4]", ids)
 	}
-	if skipped != 2 {
-		t.Errorf("skipped = %d, want 2 (archived + draft counted, not silently dropped)", skipped)
+	if skipped.NonCurrent != 2 || skipped.Total() != 2 {
+		t.Errorf("skipped = %+v, want NonCurrent=2 Total=2 (archived + draft counted, not silently dropped)", skipped)
 	}
 
 	cfg := testConfig(site)

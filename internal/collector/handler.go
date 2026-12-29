@@ -23,32 +23,49 @@ import (
 // is a claim plus a small config, so anything larger is not a host request.
 const maxRequestBytes = 1 << 20
 
+// DefaultMaxResultBytes is the default encoded result byte cap used when a
+// claim fails before activation config parsing completes.
+const DefaultMaxResultBytes = defaultMaxResultBytes
+
+// Bounded request-refusal errors that never echo raw stdin input or caller
+// protocol_version strings.
+var (
+	ErrRequestRead         = errors.New("read SDK request failed")
+	ErrRequestTooLarge     = errors.New("SDK request exceeds byte limit")
+	ErrRequestDecode       = errors.New("decode SDK request failed")
+	ErrRequestTrailing     = errors.New("decode SDK request: trailing JSON value")
+	ErrUnsupportedProtocol = errors.New("unsupported protocol_version")
+	ErrInvalidClaim        = errors.New("invalid claim")
+)
+
 // Request is the bounded JSON document the host sends on stdin: one claim, the
-// host's fact contract, and the activation config.
+// host's fact contract, the activation config, and optional W3C trace context.
 type Request struct {
-	ProtocolVersion string         `json:"protocol_version"`
-	Claim           sdk.Claim      `json:"claim"`
-	Contract        sdk.Contract   `json:"contract"`
-	Config          map[string]any `json:"config,omitempty"`
+	ProtocolVersion string            `json:"protocol_version"`
+	Claim           sdk.Claim         `json:"claim"`
+	Contract        sdk.Contract      `json:"contract"`
+	Config          map[string]any    `json:"config,omitempty"`
+	TraceContext    *sdk.TraceContext `json:"trace_context,omitempty"`
 }
 
-// DecodeRequest reads exactly one request document from r.
+// DecodeRequest reads exactly one request document from r without echoing raw
+// input in returned errors.
 func DecodeRequest(r io.Reader) (Request, error) {
 	raw, err := io.ReadAll(io.LimitReader(r, maxRequestBytes+1))
 	if err != nil {
-		return Request{}, fmt.Errorf("read SDK request: %w", err)
+		return Request{}, ErrRequestRead
 	}
 	if len(raw) > maxRequestBytes {
-		return Request{}, fmt.Errorf("SDK request exceeds %d bytes", maxRequestBytes)
+		return Request{}, ErrRequestTooLarge
 	}
 	decoder := json.NewDecoder(strings.NewReader(string(raw)))
 	var request Request
 	if err := decoder.Decode(&request); err != nil {
-		return Request{}, fmt.Errorf("decode SDK request: %w", err)
+		return Request{}, ErrRequestDecode
 	}
 	var trailing any
 	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
-		return Request{}, errors.New("decode SDK request: trailing JSON value")
+		return Request{}, ErrRequestTrailing
 	}
 	return request, nil
 }
@@ -65,18 +82,26 @@ type HandleOptions struct {
 	Clock func() time.Time
 	// Client replaces the HTTP client entirely, for tests.
 	Client Client
+	// Telemetry records bounded OTEL metrics and spans when non-nil.
+	Telemetry *Telemetry
 }
 
-// Handled is one served request: the result and the debug data written to
-// stderr.
+// Handled is one served request: the result and the bounded diagnostic data.
 type Handled struct {
 	// Result is the result to write to stdout.
 	Result sdk.Result
 	// Requests counts provider requests by operation and outcome.
 	Requests map[string]int64
-	// Detail is a short, credential-free reason for a failure result, for the
-	// stderr debug lines (not visible to host operators). Empty on success.
+	// Detail is a short, credential-free reason for a failure result, for
+	// caller-side diagnostics. Empty on success. Never echoed raw on stderr.
 	Detail string
+	// FailureClass is the bounded failure class on failure results, or empty.
+	FailureClass string
+	// Mode is the closed collection mode label ("space", "page_tree",
+	// "discover_spaces", or "unknown").
+	Mode string
+	// MaxResultBytes is the configured encoded result byte cap.
+	MaxResultBytes int
 	// Cursor is the optional top-level cursor update to emit beside Result:
 	// nil on a retryable or terminal result, and an unconfirmed sentinel
 	// advance on a partial or degraded commit.
@@ -89,14 +114,15 @@ type Handled struct {
 }
 
 // Handle serves one request. A request the collector cannot answer at all (an
-// unsupported protocol or an incomplete claim) returns an error; every other
-// outcome, including a bad activation config, is a result the host records.
+// unsupported protocol or an incomplete claim) returns a bounded error without
+// echoing raw input; every other outcome, including a bad activation config,
+// is a result the host records.
 func Handle(ctx context.Context, request Request, options HandleOptions) (Handled, error) {
 	if err := stdio.RequireProtocol(request.ProtocolVersion, sdk.ProtocolVersionV1Alpha1); err != nil {
-		return Handled{}, err
+		return Handled{}, ErrUnsupportedProtocol
 	}
 	if err := validateClaim(request.Claim); err != nil {
-		return Handled{}, err
+		return Handled{}, fmt.Errorf("%w: %s", ErrInvalidClaim, err.Error())
 	}
 	clock := options.Clock
 	if clock == nil {
@@ -115,16 +141,32 @@ func Handle(ctx context.Context, request Request, options HandleOptions) (Handle
 			Result:         terminalResult(request.Claim, clock().UTC(), class),
 			Requests:       map[string]int64{},
 			Detail:         err.Error(),
+			FailureClass:   AllowFailureClass(class),
+			Mode:           "unknown",
+			MaxResultBytes: defaultMaxResultBytes,
 			CursorDecision: outcome.Decision,
 			CursorReason:   outcome.Reason,
 		}, nil
 	}
-	collector := &Collector{Config: config, Client: options.Client, HTTP: options.HTTP, Clock: clock}
+	collector := &Collector{
+		Config:    config,
+		Client:    options.Client,
+		HTTP:      options.HTTP,
+		Clock:     clock,
+		Telemetry: options.Telemetry,
+	}
 	result, outcome := collector.CollectWithCursor(ctx, request.Claim, cursorIn)
+	failClass := failureDetail(result)
+	if failClass != "" {
+		failClass = AllowFailureClass(failClass)
+	}
 	return Handled{
 		Result:         result,
 		Requests:       collector.Requests(),
 		Detail:         failureDetail(result),
+		FailureClass:   failClass,
+		Mode:           SyncMode(config),
+		MaxResultBytes: config.MaxResultBytes,
 		Cursor:         outcome.Update,
 		CursorDecision: outcome.Decision,
 		CursorReason:   outcome.Reason,

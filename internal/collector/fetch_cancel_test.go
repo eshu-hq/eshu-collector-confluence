@@ -38,8 +38,8 @@ func (c *cancelAfterFirstClient) ListSpaces(context.Context, int, int) ([]Space,
 	return []Space{{ID: "12345", Key: "ENG"}}, false, nil
 }
 
-func (c *cancelAfterFirstClient) ListPageTree(context.Context, string, int, int) ([]string, int, bool, error) {
-	return c.ids, 0, false, nil
+func (c *cancelAfterFirstClient) ListPageTree(context.Context, string, int, int) ([]string, PageTreeSkips, bool, error) {
+	return c.ids, PageTreeSkips{}, false, nil
 }
 
 func (c *cancelAfterFirstClient) GetPage(_ context.Context, id string) (Page, error) {

@@ -38,10 +38,10 @@ const (
 	MetaFullAt            = "full_at"
 )
 
-// Decision is the closed vocabulary for structured stderr cursor diagnostics.
+// Decision is the closed vocabulary for scope cursor decisions.
 type Decision string
 
-// Closed cursor_decision values emitted on stderr diagnostic lines.
+// Closed cursor_decision values reported in cursor outcomes and telemetry.
 const (
 	DecisionMiss           Decision = "miss"
 	DecisionUnchanged      Decision = "unchanged"
@@ -308,26 +308,6 @@ func Encode(w io.Writer, result sdk.Result, update *Update) error {
 		return io.ErrShortWrite
 	}
 	return nil
-}
-
-// LogDecision emits one bounded structured JSON diagnostic line on stderr with
-// a closed cursor_decision label and optional closed reason token.
-func LogDecision(stderr io.Writer, decision Decision, reason string) {
-	if stderr == nil {
-		return
-	}
-	record := struct {
-		Event          string   `json:"event"`
-		CursorDecision Decision `json:"cursor_decision"`
-		Reason         string   `json:"reason,omitempty"`
-	}{
-		Event:          "scope_cursor",
-		CursorDecision: decision,
-		Reason:         reason,
-	}
-	if err := json.NewEncoder(stderr).Encode(record); err != nil {
-		return
-	}
 }
 
 func validateResultCursor(state sdk.ResultState, update *Update) error {

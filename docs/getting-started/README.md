@@ -14,8 +14,8 @@ go run ./cmd/collector --sdk-stdio < request.example.json
 ```
 
 With no credentials exported, the command exits 0 and writes a `terminal`
-`missing-credentials` result to `stdout` (plus `collector health` and
-`collector detail` debug lines on `stderr`) before making any network request.
+`missing-credentials` result (including bounded `telemetry` metrics) to `stdout`
+and canonical JSON `slog` records to `stderr` before making any network request.
 To test against a real Confluence Cloud space, edit
 `config.source.base_url` and `config.source.space_id` in a local copy of
 `request.example.json` and export read-only credentials first.
@@ -68,5 +68,6 @@ Minimum read-only permissions:
    least `5m`.
 
 Next: [concepts](../concepts/README.md),
-[configuration reference](../reference/configuration.md), and
+[configuration reference](../reference/configuration.md),
+[telemetry reference](../reference/telemetry.md), and
 [operate](../guides/operate.md#troubleshooting).

@@ -40,24 +40,6 @@ func TestHandleServesAClaimEndToEnd(t *testing.T) {
 	if handled.Requests["get_space/success"] != 1 || handled.Requests["list_pages/success"] != 1 || handled.Requests["fetch_page/success"] != 2 {
 		t.Errorf("requests = %v, want one space read, one lightweight listing, and exactly one detail read per page (the v2 listing carries no body or labels)", handled.Requests)
 	}
-	line, err := HealthLine(handled, 1500*time.Millisecond)
-	if err != nil {
-		t.Fatalf("HealthLine() error = %v", err)
-	}
-	var health struct {
-		Health Health `json:"health"`
-	}
-	if err := json.Unmarshal(line, &health); err != nil {
-		t.Fatalf("Unmarshal(health) error = %v", err)
-	}
-	if health.Health.State != sdk.ResultComplete || health.Health.FactCount != len(handled.Result.Facts) || health.Health.ElapsedMS != 1500 {
-		t.Errorf("health = %+v", health.Health)
-	}
-	for _, leak := range []string{canaryToken, site.server.URL, "Runbook"} {
-		if strings.Contains(string(line), leak) {
-			t.Errorf("health line leaks %q: %s", leak, line)
-		}
-	}
 }
 
 func TestHandleReturnsATerminalResultForABadActivationConfig(t *testing.T) {
@@ -149,9 +131,8 @@ func TestNoOutputEverCarriesTheCredential(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Handle() error = %v", err)
 	}
-	line, _ := HealthLine(handled, time.Second)
 	raw, _ := json.Marshal(handled.Result)
-	for _, output := range []string{string(raw), string(line), handled.Detail} {
+	for _, output := range []string{string(raw), handled.Detail} {
 		if strings.Contains(output, canaryToken) || strings.Contains(output, "bot@example.invalid") {
 			t.Errorf("output leaks a credential: %s", output)
 		}

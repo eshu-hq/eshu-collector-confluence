@@ -66,6 +66,7 @@ go run ./cmd/collector --sdk-stdio < request.example.json
 | [Getting started](docs/getting-started/README.md) | Enabling an activation and running a first claim |
 | [Concepts](docs/concepts/README.md) | Snapshot model, fact kinds, claim lifecycle, auth flow, scope identity, and producer grants |
 | [Configuration](docs/reference/configuration.md) | Settings, credentials, limits, scope IDs, and module pins |
+| [Telemetry](docs/reference/telemetry.md) | OpenTelemetry bootstrap, `Result.Telemetry` metrics, spans, canonical `stderr` logs, and privacy bounds |
 | [Seed and enable](docs/guides/seed-and-enable.md) | Seeding the image, recording grants, and enabling an activation |
 | [Operate](docs/guides/operate.md) | Host result signals, failure classes, and troubleshooting |
 | [Release](docs/guides/release.md) | Building, testing, tagging, and verifying a published image |
@@ -78,7 +79,9 @@ go run ./cmd/collector --sdk-stdio < request.example.json
 ## SDK pins and related repositories
 
 Built with Go `1.26.12` against `github.com/eshu-hq/eshu-sdk/collector`
-`v0.3.0` and `github.com/eshu-hq/eshu-sdk/factschema` `v0.2.0` (see
+`v0.5.0`, `github.com/eshu-hq/eshu-sdk/otel` `v0.1.0`,
+`github.com/eshu-hq/eshu-sdk/runtimecontract` `v0.5.0`, and
+`github.com/eshu-hq/eshu-sdk/factschema` `v0.2.0` (see
 [`go.mod`](go.mod) and [`docs/reference/configuration.md`](docs/reference/configuration.md)).
 
 - [Central Eshu documentation](https://docs.geteshu.com/) ([source in `eshu-hq/eshu`](https://github.com/eshu-hq/eshu/tree/main/docs/public)) covers the Eshu context graph, component host, and operator guides.

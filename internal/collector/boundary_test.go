@@ -56,6 +56,10 @@ func boundaryAllowedPrefixes(self string) []string {
 		self,
 		"github.com/eshu-hq/eshu-sdk/collector",
 		"github.com/eshu-hq/eshu-sdk/factschema",
+		"github.com/eshu-hq/eshu-sdk/otel",
+		"github.com/eshu-hq/eshu-sdk/runtimecontract",
+		"github.com/go-logr/logr",
+		"go.opentelemetry.io/otel",
 		"golang.org/x/net/html",
 		"gopkg.in/yaml.v3",
 	}

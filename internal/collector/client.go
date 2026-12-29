@@ -33,6 +33,20 @@ const (
 	maxRetryAfter = time.Hour
 )
 
+// PageTreeSkips counts page-tree descendants omitted by ListPageTree, split by
+// exact closed-set skip reason.
+type PageTreeSkips struct {
+	MissingID  int
+	NonPage    int
+	NonCurrent int
+}
+
+// Total returns the total number of descendants skipped during page-tree
+// listing across all reasons.
+func (s PageTreeSkips) Total() int {
+	return s.MissingID + s.NonPage + s.NonCurrent
+}
+
 // Client reads bounded Confluence source evidence with GET requests only.
 // ListSpacePages and ListPageTree take a per-request limit and a total-record
 // cap across the whole cursor walk and report whether that cap (or a defensive
@@ -41,7 +55,7 @@ type Client interface {
 	GetSpace(ctx context.Context, id string) (Space, error)
 	ListSpaces(ctx context.Context, limit int, maxTotalSpaces int) (spaces []Space, truncated bool, err error)
 	ListSpacePages(ctx context.Context, spaceID string, limit int, maxTotalPages int) (pages []Page, truncated bool, err error)
-	ListPageTree(ctx context.Context, rootPageID string, limit int, maxTotalPages int) (ids []string, skipped int, truncated bool, err error)
+	ListPageTree(ctx context.Context, rootPageID string, limit int, maxTotalPages int) (ids []string, skipped PageTreeSkips, truncated bool, err error)
 	GetPage(ctx context.Context, id string) (Page, error)
 }
 
@@ -56,6 +70,8 @@ type HTTPClientConfig struct {
 	// MaxCursorPages bounds the paginated fetches in one cursor walk; zero or
 	// negative selects the defensive default.
 	MaxCursorPages int
+	// Telemetry records bounded provider request metrics when non-nil.
+	Telemetry *Telemetry
 }
 
 // HTTPClient is a read-only Confluence Cloud REST API v2 client. It issues GET
@@ -68,6 +84,7 @@ type HTTPClient struct {
 	clock          func() time.Time
 	maxCursorPages int
 	stats          *requestStats
+	telemetry      *Telemetry
 }
 
 // NewHTTPClient creates a read-only Confluence HTTP client.
@@ -105,6 +122,7 @@ func NewHTTPClient(config HTTPClientConfig) (*HTTPClient, error) {
 		clock:          clock,
 		maxCursorPages: config.MaxCursorPages,
 		stats:          &requestStats{},
+		telemetry:      config.Telemetry,
 	}, nil
 }
 
@@ -151,7 +169,9 @@ func (c *HTTPClient) GetPage(ctx context.Context, id string) (Page, error) {
 func (c *HTTPClient) getJSON(ctx context.Context, endpoint string, query url.Values, target any) error {
 	requestURL, err := c.resolve(endpoint)
 	if err != nil {
-		c.stats.record(operationOf(endpoint), "untrusted_link")
+		op := operationOf(endpoint)
+		c.stats.record(op, "untrusted_link")
+		c.telemetry.RecordProviderRequest(ctx, op, "untrusted_link", 0)
 		return err
 	}
 	operation := operationOf(requestURL.Path)
@@ -161,8 +181,12 @@ func (c *HTTPClient) getJSON(ctx context.Context, endpoint string, query url.Val
 			operation = probeOperation
 		}
 	}
+	startedAt := time.Now()
 	outcome := "transport_error"
-	defer func() { c.stats.record(operation, outcome) }()
+	defer func() {
+		c.stats.record(operation, outcome)
+		c.telemetry.RecordProviderRequest(ctx, operation, outcome, time.Since(startedAt))
+	}()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL.String(), nil)
 	if err != nil {
@@ -330,8 +354,8 @@ func statusClass(status int) string {
 }
 
 // requestStats counts provider requests by bounded operation and outcome. It
-// feeds the per-claim stderr debug line; it carries no URL or id.
-// Workers call record concurrently, so it is mutex-guarded.
+// carries no URL or id. Workers call record concurrently, so it is
+// mutex-guarded.
 type requestStats struct {
 	mu     sync.Mutex
 	counts map[string]int64

@@ -61,7 +61,12 @@ func TestImportBoundaryGuardAcceptsAllowedImportsAndSkipsTopLevelFixtures(t *tes
 
 	root := writeTree(t, map[string]string{
 		"ok.go": "package x\n\nimport (\n\t\"fmt\"\n\t_ \"example.invalid/collector/internal/httpx\"\n" +
-			"\t_ \"github.com/eshu-hq/eshu-sdk/collector\"\n\t_ \"gopkg.in/yaml.v3\"\n)\n",
+			"\t_ \"github.com/eshu-hq/eshu-sdk/collector\"\n" +
+			"\t_ \"github.com/eshu-hq/eshu-sdk/otel\"\n" +
+			"\t_ \"github.com/eshu-hq/eshu-sdk/runtimecontract/telemetrycontract\"\n" +
+			"\t_ \"github.com/go-logr/logr\"\n" +
+			"\t_ \"go.opentelemetry.io/otel/trace\"\n" +
+			"\t_ \"gopkg.in/yaml.v3\"\n)\n",
 		"testdata/fixture.go": badImportSource,
 	})
 	violations, err := importViolations(root, boundaryAllowedPrefixes("example.invalid/collector"))

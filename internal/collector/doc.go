@@ -25,7 +25,12 @@
 // metadata so the next claim runs a full scan); retryable and terminal results
 // never emit a cursor. See cursor.go.
 //
-// Boundary: this package imports only the published SDK modules, the standard
-// library, golang.org/x/net/html, and gopkg.in/yaml.v3. boundary_test.go
-// enforces it.
+// Telemetry: Telemetry records bounded eshu_dp_confluence_collector_* OTEL
+// counters and explicit-bucket histograms (for Result.Telemetry) and bracketed
+// confluence.observe / confluence.fetch spans with closed-set attributes only.
+// See telemetry.go.
+//
+// Boundary: this package imports only the published SDK modules, OpenTelemetry
+// packages, github.com/go-logr/logr, the standard library,
+// golang.org/x/net/html, and gopkg.in/yaml.v3. boundary_test.go enforces it.
 package collector

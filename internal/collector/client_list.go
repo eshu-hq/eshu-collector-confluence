@@ -98,17 +98,17 @@ func (c *HTTPClient) ListSpacePages(ctx context.Context, spaceID string, limit i
 // ListPageTree returns the root page id and descendant page ids, bounded by
 // both the per-request limit and maxTotalPages (including the root id itself)
 // across the whole cursor walk. See ListSpacePages for the truncated contract.
-// The skipped count reports descendants the provider returned but that are not
-// current pages (a non-page type, an archived/draft/trashed or otherwise
-// non-current status, or a blank id): they are counted here instead of being
-// silently dropped, so the caller's partial accounting stays accurate.
-func (c *HTTPClient) ListPageTree(ctx context.Context, rootPageID string, limit int, maxTotalPages int) ([]string, int, bool, error) {
+// The skipped tallies report descendants the provider returned that are not
+// current pages, split by exact cause (blank id, non-page type, or non-current
+// status): they are counted here instead of being silently dropped, so partial
+// accounting and telemetry skip reasons stay accurate.
+func (c *HTTPClient) ListPageTree(ctx context.Context, rootPageID string, limit int, maxTotalPages int) ([]string, PageTreeSkips, bool, error) {
 	values := url.Values{}
 	values.Set("limit", strconv.Itoa(limit))
 	maxTotalPages = normalizedMaxTotalPages(maxTotalPages)
 
 	ids := []string{rootPageID}
-	skipped := 0
+	var skipped PageTreeSkips
 	seen := map[string]struct{}{}
 	endpoint := "/api/v2/pages/" + url.PathEscape(rootPageID) + "/descendants"
 	fetched := 0
@@ -129,16 +129,20 @@ func (c *HTTPClient) ListPageTree(ctx context.Context, rootPageID string, limit 
 			Links Links `json:"_links"`
 		}
 		if err := c.getJSON(ctx, endpoint, values, &response); err != nil {
-			return nil, 0, false, err
+			return nil, PageTreeSkips{}, false, err
 		}
 		fetched++
 		for _, result := range response.Results {
-			if strings.TrimSpace(result.ID) == "" || !strings.EqualFold(result.Type, "page") ||
-				(result.Status != "" && !strings.EqualFold(result.Status, "current")) {
-				skipped++
-				continue
+			switch {
+			case strings.TrimSpace(result.ID) == "":
+				skipped.MissingID++
+			case !strings.EqualFold(result.Type, "page"):
+				skipped.NonPage++
+			case result.Status != "" && !strings.EqualFold(result.Status, "current"):
+				skipped.NonCurrent++
+			default:
+				ids = append(ids, result.ID)
 			}
-			ids = append(ids, result.ID)
 		}
 		endpoint = response.Links.Next
 		values = nil
