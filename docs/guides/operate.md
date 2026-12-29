@@ -17,11 +17,11 @@ the useful signal is the status row in each result.
 The Eshu worker records each result under `eshu_dp_component_extension_*`
 metrics and a `component extension result` log line, and honours
 `retry_after_seconds` (capped at one hour, never below the poll interval). The
-binary also writes `collector health` and `collector detail` debug lines to
-`stderr` for local runs (request counts and configuration error details); the
-host records only stderr byte size. This collector emits no direct metrics or
-traces of its own (`manifest.yaml` reserves the
-`eshu_dp_confluence_collector_` prefix).
+collector also emits bounded `eshu_dp_confluence_collector_*` OpenTelemetry
+metrics in `Result.Telemetry`, bracketed `confluence.observe` /
+`confluence.fetch` spans parented to the host W3C trace context, and canonical
+trace-correlated JSON `slog` records on `stderr` (see the
+[telemetry reference](../reference/telemetry.md)).
 
 ## Every way a claim can end
 
@@ -80,6 +80,7 @@ space takes longer than the lease, not that Confluence is down. Raise
 the worker lease (see [configuration](../reference/configuration.md)) and watch
 `source_latency_ms`. A steady `permission-denied` points at the
 credential's access to that space, while `auth-failed` means the
-credential itself was refused. If you only have a class and need the
-detail, run the binary locally; the `collector detail` stderr line
-spells out the exact config problem, and the host never shows it.
+credential itself was refused. For local diagnostics, inspect the canonical
+JSON `stderr` log lines (`event_name`, `state`, `failure_class`,
+`cursor_decision`, `trace_id`, `span_id`) and the `telemetry` block in the
+`stdout` result (see [telemetry](../reference/telemetry.md)).

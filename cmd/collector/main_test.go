@@ -100,8 +100,11 @@ func TestRunStdioWritesExactlyOneResultToStdout(t *testing.T) {
 	if _, err := sdk.NewValidator(collector.Contract()).ValidateResult(result); err != nil {
 		t.Fatalf("ValidateResult() error = %v", err)
 	}
-	if !strings.Contains(stderr.String(), "collector health:") {
-		t.Errorf("stderr = %q, want the health line", stderr.String())
+	if result.Telemetry == nil || len(result.Telemetry.Counters) == 0 || len(result.Telemetry.Histograms) == 0 {
+		t.Fatalf("Telemetry = %+v, want populated counters and histograms", result.Telemetry)
+	}
+	if !strings.Contains(stderr.String(), `"event_name":"collector.claim.completed"`) {
+		t.Errorf("stderr = %q, want canonical claim summary JSON log", stderr.String())
 	}
 	if strings.Contains(stderr.String(), secret) || strings.Contains(stdout.String(), secret) {
 		t.Error("the credential reached an output stream")
@@ -124,8 +127,8 @@ func TestRunStdioReportsMissingCredentialsAsAResult(t *testing.T) {
 	if result.State != sdk.ResultTerminal || result.Statuses[0].FailureClass != collector.FailureMissingCredentials {
 		t.Fatalf("result = %q %#v, want terminal missing-credentials", result.State, result.Statuses)
 	}
-	if !strings.Contains(stderr.String(), "ESHU_CONFLUENCE_API_TOKEN") {
-		t.Errorf("stderr = %q, want the missing variable named", stderr.String())
+	if !strings.Contains(stderr.String(), `"failure_class":"missing-credentials"`) {
+		t.Errorf("stderr = %q, want canonical failure_class log", stderr.String())
 	}
 }
 

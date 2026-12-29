@@ -11,6 +11,8 @@ import (
 	"time"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 )
 
 // Collector reads one claimed Confluence scope and returns one SDK result.
@@ -28,6 +30,8 @@ type Collector struct {
 	// FullReconcileMaxAge bounds how long a stored host cursor may skip the
 	// full space read; zero selects DefaultFullReconcileMaxAge (6 hours).
 	FullReconcileMaxAge time.Duration
+	// Telemetry records bounded OTEL metrics and spans when non-nil.
+	Telemetry *Telemetry
 
 	stats *requestStats
 }
@@ -119,15 +123,33 @@ func (c *Collector) collect(ctx context.Context, claim sdk.Claim, clock func() t
 	}
 	cfg := c.Config
 	plan := c.planCursor(cfg, claim, in, startedAt)
-	confirmed, probeReason := c.probe(runCtx, client, cfg, plan)
+	fetchCtx, fetchSpan := c.Telemetry.StartFetchSpan(runCtx, SyncMode(cfg))
+	confirmed, probeReason := c.probe(fetchCtx, client, cfg, plan)
 	if confirmed {
+		fetchSpan.SetAttributes(attribute.String("confluence.fetch.outcome", AllowFetchOutcome("probe_unchanged")))
+		fetchSpan.End()
 		return probeUnchanged(claim, startedAt, clock().UTC(), plan, in.State)
 	}
-	snap, err := readSnapshot(runCtx, client, cfg)
+	snap, err := readSnapshot(fetchCtx, client, cfg, c.Telemetry)
 	if err != nil {
-		return c.failure(claim, startedAt, err), noCursor(in)
+		failResult := c.failure(claim, startedAt, err)
+		class := AllowFailureClass(failureDetail(failResult))
+		fetchSpan.SetAttributes(
+			attribute.String("confluence.fetch.outcome", AllowFetchOutcome("error")),
+			attribute.String("confluence.failure_class", class),
+		)
+		fetchSpan.SetStatus(codes.Error, class)
+		fetchSpan.End()
+		return failResult, noCursor(in)
 	}
-	builder := factBuilder{claim: claim, cfg: cfg, observedAt: startedAt}
+	fetchSpan.SetAttributes(
+		attribute.String("confluence.fetch.outcome", AllowFetchOutcome("ok")),
+		attribute.Int("confluence.pages_fetched", len(snap.pages)),
+		attribute.Int("confluence.pages_skipped", snap.skipped),
+		attribute.Bool("confluence.truncated", snap.truncated),
+	)
+	fetchSpan.End()
+	builder := factBuilder{claim: claim, cfg: cfg, observedAt: startedAt, telemetry: c.Telemetry}
 	built, err := builder.assemble(runCtx, snap)
 	if err != nil {
 		return c.failure(claim, startedAt, err), noCursor(in)
@@ -148,6 +170,7 @@ func (c *Collector) client(clock func() time.Time) (Client, error) {
 		MaxResponseBytes: c.Config.MaxResponseBytes,
 		Clock:            clock,
 		MaxCursorPages:   c.Config.MaxCursorPages,
+		Telemetry:        c.Telemetry,
 	})
 	if err != nil {
 		return nil, err

@@ -3,8 +3,8 @@
 Start from [config.example.yaml](../../config.example.yaml) for host activation
 or [request.example.json](../../request.example.json) for a standalone
 `collector --sdk-stdio` request. Component identity lives in
-[manifest.yaml](../../manifest.yaml), and emitted schemas live in
-[facts](facts.md).
+[manifest.yaml](../../manifest.yaml), and OpenTelemetry metrics, spans, and
+canonical `stderr` logging are documented in [telemetry](telemetry.md).
 
 Enable one activation per scope:
 
@@ -149,7 +149,10 @@ over a minute to read.
 
 The host caps `stdout` at `process.stdout_limit_bytes` (default `4 MiB`); raise
 it for large spaces and keep `limits.max_result_bytes` below it. Oversized pages
-are skipped whole, never truncated mid-body.
+are skipped whole, never truncated mid-body. `limits.max_result_bytes` is also
+enforced after attaching `Result.Telemetry`; if telemetry pushes the encoded
+result over budget, `Result.Telemetry` is dropped with a canonical `stderr`
+warning so facts survive (see [telemetry](telemetry.md)).
 
 ## Module pins
 
@@ -158,7 +161,11 @@ Exact module versions from [`go.mod`](../../go.mod):
 | Module | Version |
 | --- | --- |
 | Go | `1.26.12` |
-| `github.com/eshu-hq/eshu-sdk/collector` | `v0.3.0` |
+| `github.com/eshu-hq/eshu-sdk/collector` | `v0.5.0` |
 | `github.com/eshu-hq/eshu-sdk/factschema` | `v0.2.0` |
+| `github.com/eshu-hq/eshu-sdk/otel` | `v0.1.0` |
+| `github.com/eshu-hq/eshu-sdk/runtimecontract` | `v0.5.0` |
+| `github.com/go-logr/logr` | `v1.4.4` |
+| `go.opentelemetry.io/otel` | `v1.48.0` |
 | `golang.org/x/net` | `v0.65.0` |
 | `gopkg.in/yaml.v3` | `v3.0.1` |

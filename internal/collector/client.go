@@ -56,6 +56,8 @@ type HTTPClientConfig struct {
 	// MaxCursorPages bounds the paginated fetches in one cursor walk; zero or
 	// negative selects the defensive default.
 	MaxCursorPages int
+	// Telemetry records bounded provider request metrics when non-nil.
+	Telemetry *Telemetry
 }
 
 // HTTPClient is a read-only Confluence Cloud REST API v2 client. It issues GET
@@ -68,6 +70,7 @@ type HTTPClient struct {
 	clock          func() time.Time
 	maxCursorPages int
 	stats          *requestStats
+	telemetry      *Telemetry
 }
 
 // NewHTTPClient creates a read-only Confluence HTTP client.
@@ -105,6 +108,7 @@ func NewHTTPClient(config HTTPClientConfig) (*HTTPClient, error) {
 		clock:          clock,
 		maxCursorPages: config.MaxCursorPages,
 		stats:          &requestStats{},
+		telemetry:      config.Telemetry,
 	}, nil
 }
 
@@ -151,7 +155,9 @@ func (c *HTTPClient) GetPage(ctx context.Context, id string) (Page, error) {
 func (c *HTTPClient) getJSON(ctx context.Context, endpoint string, query url.Values, target any) error {
 	requestURL, err := c.resolve(endpoint)
 	if err != nil {
-		c.stats.record(operationOf(endpoint), "untrusted_link")
+		op := operationOf(endpoint)
+		c.stats.record(op, "untrusted_link")
+		c.telemetry.RecordProviderRequest(ctx, op, "untrusted_link", 0)
 		return err
 	}
 	operation := operationOf(requestURL.Path)
@@ -161,8 +167,12 @@ func (c *HTTPClient) getJSON(ctx context.Context, endpoint string, query url.Val
 			operation = probeOperation
 		}
 	}
+	startedAt := time.Now()
 	outcome := "transport_error"
-	defer func() { c.stats.record(operation, outcome) }()
+	defer func() {
+		c.stats.record(operation, outcome)
+		c.telemetry.RecordProviderRequest(ctx, operation, outcome, time.Since(startedAt))
+	}()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, requestURL.String(), nil)
 	if err != nil {

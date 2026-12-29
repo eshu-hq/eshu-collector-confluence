@@ -35,6 +35,7 @@ type factBuilder struct {
 	claim      sdk.Claim
 	cfg        Config
 	observedAt time.Time
+	telemetry  *Telemetry
 }
 
 // pageGroup is every fact one page produces and their encoded size.
@@ -72,6 +73,7 @@ func (b factBuilder) assemble(ctx context.Context, snap snapshot) (assembled, er
 		}
 		if len(page.Body.Storage.Value) > b.cfg.MaxPageBytes {
 			out.skipped++
+			b.telemetry.RecordPagesSkipped(ctx, SkipReasonOversizePage, 1)
 			continue
 		}
 		group, err := b.pageFacts(page, snap.spaceKeyFor(page))
@@ -83,6 +85,7 @@ func (b factBuilder) assemble(ctx context.Context, snap snapshot) (assembled, er
 			// deterministic because pages are visited in id order.
 			out.skipped++
 			out.truncated = true
+			b.telemetry.RecordPagesSkipped(ctx, SkipReasonResultBudget, 1)
 			continue
 		}
 		used += group.bytes

@@ -41,21 +41,21 @@ func (s snapshot) spaceKeyFor(page Page) string {
 
 // readSnapshot lists and fetches the bounded page set for the configured
 // target: discovered spaces, one space, or one root page tree.
-func readSnapshot(ctx context.Context, client Client, cfg Config) (snapshot, error) {
+func readSnapshot(ctx context.Context, client Client, cfg Config, telemetry *Telemetry) (snapshot, error) {
 	if cfg.DiscoverSpaces {
-		return readDiscoveredSpaces(ctx, client, cfg)
+		return readDiscoveredSpaces(ctx, client, cfg, telemetry)
 	}
 	if cfg.SpaceID != "" {
-		return readSpace(ctx, client, cfg)
+		return readSpace(ctx, client, cfg, telemetry)
 	}
-	return readPageTree(ctx, client, cfg)
+	return readPageTree(ctx, client, cfg, telemetry)
 }
 
 // readDiscoveredSpaces syncs every space ListSpaces returns that the
 // allowlist/denylist selects, plus an explicitly configured SpaceID when it
 // was not discovered. Pages merge sorted by id; skipped and truncated
 // accumulate across spaces so the source fact reports the whole sweep.
-func readDiscoveredSpaces(ctx context.Context, client Client, cfg Config) (snapshot, error) {
+func readDiscoveredSpaces(ctx context.Context, client Client, cfg Config, telemetry *Telemetry) (snapshot, error) {
 	spaces, truncated, err := client.ListSpaces(ctx, cfg.PageLimit, cfg.MaxTotalPages)
 	if err != nil {
 		return snapshot{}, fmt.Errorf("list confluence spaces: %w", err)
@@ -74,13 +74,14 @@ func readDiscoveredSpaces(ctx context.Context, client Client, cfg Config) (snaps
 	spaceSet := false
 	for _, space := range selected {
 		knownSpace := space
-		snap, err := readSpaceKnown(ctx, client, cfg, space.ID, &knownSpace)
+		snap, err := readSpaceKnown(ctx, client, cfg, space.ID, &knownSpace, telemetry)
 		if err != nil {
 			if errors.Is(err, ErrPermissionDenied) {
 				// One unreadable space must not abort the whole sweep:
 				// count it skipped so the result is partial and the
 				// remaining readable spaces still sync.
 				out.skipped++
+				telemetry.RecordPagesSkipped(ctx, SkipReasonPermissionDenied, 1)
 				continue
 			}
 			return snapshot{}, err
@@ -96,10 +97,11 @@ func readDiscoveredSpaces(ctx context.Context, client Client, cfg Config) (snaps
 		mergeSpaceKeys(snap)
 	}
 	if cfg.SpaceID != "" && !known[cfg.SpaceID] {
-		snap, err := readSpace(ctx, client, cfg)
+		snap, err := readSpace(ctx, client, cfg, telemetry)
 		switch {
 		case err != nil && errors.Is(err, ErrPermissionDenied):
 			out.skipped++
+			telemetry.RecordPagesSkipped(ctx, SkipReasonPermissionDenied, 1)
 		case err != nil:
 			return snapshot{}, err
 		default:
@@ -113,13 +115,13 @@ func readDiscoveredSpaces(ctx context.Context, client Client, cfg Config) (snaps
 			mergeSpaceKeys(snap)
 		}
 	}
-	pages, _ := latestCurrentPages(out.pages)
+	pages, _, _ := latestCurrentPages(out.pages)
 	out.pages = pages
 	return out, nil
 }
 
-func readSpace(ctx context.Context, client Client, cfg Config) (snapshot, error) {
-	return readSpaceKnown(ctx, client, cfg, cfg.SpaceID, nil)
+func readSpace(ctx context.Context, client Client, cfg Config, telemetry *Telemetry) (snapshot, error) {
+	return readSpaceKnown(ctx, client, cfg, cfg.SpaceID, nil, telemetry)
 }
 
 // readSpaceKnown reads one space. When known is non-nil (multi-space
@@ -127,7 +129,7 @@ func readSpace(ctx context.Context, client Client, cfg Config) (snapshot, error)
 // bulk listing carries no body or labels, so every listed page's body,
 // labels, and version are fetched exactly once by GetPage; see
 // fetchListedPages.
-func readSpaceKnown(ctx context.Context, client Client, cfg Config, spaceID string, known *Space) (snapshot, error) {
+func readSpaceKnown(ctx context.Context, client Client, cfg Config, spaceID string, known *Space, telemetry *Telemetry) (snapshot, error) {
 	space := Space{ID: spaceID}
 	if known != nil {
 		space = *known
@@ -152,6 +154,7 @@ func readSpaceKnown(ctx context.Context, client Client, cfg Config, spaceID stri
 		page = cleanPage(page)
 		if strings.TrimSpace(page.ID) == "" {
 			skipped++
+			telemetry.RecordPagesSkipped(ctx, SkipReasonMissingID, 1)
 			continue
 		}
 		listedPages = append(listedPages, page)
@@ -160,13 +163,16 @@ func readSpaceKnown(ctx context.Context, client Client, cfg Config, spaceID stri
 	if err != nil {
 		return snapshot{}, err
 	}
+	telemetry.RecordPagesSkipped(ctx, SkipReasonPermissionDenied, fetchSkipped)
 	skipped += fetchSkipped
 	pages := make([]Page, 0, len(fetched))
 	for _, item := range fetched {
 		pages = append(pages, mergePageDetails(listedPages[item.index], item.page))
 	}
-	current, dropped := latestCurrentPages(pages)
-	skipped += dropped
+	current, droppedMissing, droppedNonCurrent := latestCurrentPages(pages)
+	telemetry.RecordPagesSkipped(ctx, SkipReasonMissingID, droppedMissing)
+	telemetry.RecordPagesSkipped(ctx, SkipReasonNonCurrent, droppedNonCurrent)
+	skipped += droppedMissing + droppedNonCurrent
 	key := firstNonEmpty(space.Key, cfg.SpaceKey)
 	byPage := make(map[string]string, len(current))
 	for _, page := range current {
@@ -183,22 +189,26 @@ func readSpaceKnown(ctx context.Context, client Client, cfg Config, spaceID stri
 	}, nil
 }
 
-func readPageTree(ctx context.Context, client Client, cfg Config) (snapshot, error) {
+func readPageTree(ctx context.Context, client Client, cfg Config, telemetry *Telemetry) (snapshot, error) {
 	ids, listSkipped, truncated, err := client.ListPageTree(ctx, cfg.RootPageID, cfg.PageLimit, cfg.MaxTotalPages)
 	if err != nil {
 		return snapshot{}, fmt.Errorf("list confluence page tree: %w", err)
 	}
+	telemetry.RecordPagesSkipped(ctx, SkipReasonNonCurrent, listSkipped)
 	fetched, skipped, err := fetchPages(ctx, client, ids, cfg.FetchConcurrency)
 	if err != nil {
 		return snapshot{}, err
 	}
+	telemetry.RecordPagesSkipped(ctx, SkipReasonPermissionDenied, skipped)
 	skipped += listSkipped
 	pages := make([]Page, 0, len(fetched))
 	for _, item := range fetched {
 		pages = append(pages, item.page)
 	}
-	current, dropped := latestCurrentPages(pages)
-	skipped += dropped
+	current, droppedMissing, droppedNonCurrent := latestCurrentPages(pages)
+	telemetry.RecordPagesSkipped(ctx, SkipReasonMissingID, droppedMissing)
+	telemetry.RecordPagesSkipped(ctx, SkipReasonNonCurrent, droppedNonCurrent)
+	skipped += droppedMissing + droppedNonCurrent
 	return snapshot{
 		space:     Space{ID: firstSpaceID(pages), Key: cfg.SpaceKey},
 		pages:     applyAncestors(current),
@@ -355,19 +365,20 @@ func mergePageDetails(listed Page, detail Page) Page {
 // latestCurrentPages keeps the highest-version current page for each id and
 // returns them sorted by id. Pages without an id cannot be identified and
 // non-current pages (archived, draft, trashed) are dropped and counted in the
-// returned dropped tally, so the snapshot's skipped count stays accurate
+// returned dropped tallies, so the snapshot's skipped count stays accurate
 // instead of silently swallowing them. A superseded duplicate of a kept page
 // is not counted: the page itself is in the snapshot.
-func latestCurrentPages(pages []Page) ([]Page, int) {
+func latestCurrentPages(pages []Page) ([]Page, int, int) {
 	latest := map[string]Page{}
-	dropped := 0
+	droppedMissing := 0
+	droppedNonCurrent := 0
 	for _, page := range pages {
 		if strings.TrimSpace(page.ID) == "" {
-			dropped++
+			droppedMissing++
 			continue
 		}
 		if page.Status != "" && page.Status != "current" {
-			dropped++
+			droppedNonCurrent++
 			continue
 		}
 		if existing, ok := latest[page.ID]; !ok || page.Version.Number > existing.Version.Number {
@@ -379,7 +390,7 @@ func latestCurrentPages(pages []Page) ([]Page, int) {
 		out = append(out, page)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
-	return out, dropped
+	return out, droppedMissing, droppedNonCurrent
 }
 
 func firstSpaceID(pages []Page) string {
