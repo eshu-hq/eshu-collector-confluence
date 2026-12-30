@@ -16,7 +16,7 @@ import (
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 	"github.com/eshu-hq/eshu-sdk/collector/stdio"
 
-	"github.com/eshu-hq/eshu-collector-confluence/internal/scopecursor"
+	"github.com/eshu-hq/eshu-sdk/collector/scopecursor"
 )
 
 // maxRequestBytes bounds the request document read from stdin. A host request

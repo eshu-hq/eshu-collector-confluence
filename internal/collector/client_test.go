@@ -69,6 +69,32 @@ func TestHTTPClientRefusesCredentiallessOrBadBaseURL(t *testing.T) {
 	}
 }
 
+func TestHTTPClientEnforcesHTTPSForNonLoopbackHosts(t *testing.T) {
+	t.Parallel()
+
+	creds := Credentials{BearerToken: "x"}
+	for _, raw := range []string{
+		"http://confluence.example.invalid/wiki",
+		"http://10.0.0.5:8080/wiki",
+		"http://[fe80::1]/wiki",
+	} {
+		if _, err := NewHTTPClient(HTTPClientConfig{BaseURL: raw, Credentials: creds}); err == nil {
+			t.Errorf("cleartext non-loopback base URL %q accepted", raw)
+		}
+	}
+	for _, raw := range []string{
+		"http://127.0.0.1:8080/wiki",
+		"http://localhost:8080/wiki",
+		"http://LOCALHOST:8080/wiki",
+		"http://[::1]:8080/wiki",
+		"https://confluence.example.invalid/wiki",
+	} {
+		if _, err := NewHTTPClient(HTTPClientConfig{BaseURL: raw, Credentials: creds}); err != nil {
+			t.Errorf("base URL %q rejected: %v", raw, err)
+		}
+	}
+}
+
 // otherHost records every request that reaches a host the client must not
 // talk to, so a test can prove credentials never left the base origin.
 type otherHost struct {

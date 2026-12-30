@@ -17,8 +17,7 @@ import (
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 	documentationv1 "github.com/eshu-hq/eshu-sdk/factschema/documentation/v1"
-
-	"github.com/eshu-hq/eshu-collector-confluence/internal/stableid"
+	"github.com/eshu-hq/eshu-sdk/factschema/identity"
 )
 
 const (
@@ -150,7 +149,11 @@ func (b factBuilder) sourceFact(space Space, state assembled) (sdk.Fact, error) 
 	if err != nil {
 		return sdk.Fact{}, fmt.Errorf("encode documentation_source: %w", err)
 	}
-	key := stableid.Source(b.sourceID(), SourceSystem, externalID)
+	key := identity.StableID(FactKindSource, map[string]any{
+		"source_id":     b.sourceID(),
+		"source_system": SourceSystem,
+		"external_id":   externalID,
+	})
 	return b.fact(FactKindSource, SchemaVersion, key, payload, b.cfg.BaseURL, externalID), nil
 }
 
@@ -181,7 +184,12 @@ func (b factBuilder) pageFacts(page Page, spaceKey string) (pageGroup, error) {
 	if err != nil {
 		return pageGroup{}, fmt.Errorf("encode documentation_document: %w", err)
 	}
-	documentKey := stableid.Document(b.sourceID(), documentID, page.ID, revision)
+	documentKey := identity.StableID(FactKindDocument, map[string]any{
+		"source_id":   b.sourceID(),
+		"document_id": documentID,
+		"external_id": page.ID,
+		"revision_id": revision,
+	})
 	facts = append(facts, b.fact(FactKindDocument, SchemaVersion, documentKey, documentPayload, uri, page.ID))
 
 	linkSeq := 0
@@ -212,9 +220,14 @@ func (b factBuilder) pageFacts(page Page, spaceKey string) (pageGroup, error) {
 		if err != nil {
 			return pageGroup{}, fmt.Errorf("encode documentation_section: %w", err)
 		}
-		sectionKey := stableid.Section(stableid.SectionIdentity{
-			DocumentID: documentID, RevisionID: revision, SectionID: sec.ID, SectionAnchor: sec.Anchor,
-			OrdinalPath: sec.OrdinalPath, TextHash: textHash, ExcerptHash: excerptHash,
+		sectionKey := identity.StableID(FactKindSection, map[string]any{
+			"document_id":    documentID,
+			"revision_id":    revision,
+			"section_id":     sec.ID,
+			"section_anchor": sec.Anchor,
+			"ordinal_path":   sec.OrdinalPath,
+			"text_hash":      textHash,
+			"excerpt_hash":   excerptHash,
 		})
 		facts = append(facts, b.fact(FactKindSection, SectionSchemaVersion, sectionKey, sectionPayload, uri, page.ID))
 
@@ -243,8 +256,12 @@ func (b factBuilder) pageFacts(page Page, spaceKey string) (pageGroup, error) {
 			if err != nil {
 				return pageGroup{}, fmt.Errorf("encode documentation_link: %w", err)
 			}
-			linkKey := stableid.Link(stableid.LinkIdentity{
-				DocumentID: documentID, RevisionID: revision, SectionID: sec.ID, LinkID: linkID, TargetURI: link.href,
+			linkKey := identity.StableID(FactKindLink, map[string]any{
+				"document_id": documentID,
+				"revision_id": revision,
+				"section_id":  sec.ID,
+				"link_id":     linkID,
+				"target_uri":  link.href,
 			})
 			facts = append(facts, b.fact(FactKindLink, SchemaVersion, linkKey, linkPayload, uri, page.ID))
 		}

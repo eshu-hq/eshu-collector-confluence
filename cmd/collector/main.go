@@ -28,7 +28,7 @@ import (
 
 	confluence "github.com/eshu-hq/eshu-collector-confluence"
 	"github.com/eshu-hq/eshu-collector-confluence/internal/collector"
-	"github.com/eshu-hq/eshu-collector-confluence/internal/scopecursor"
+	"github.com/eshu-hq/eshu-sdk/collector/scopecursor"
 )
 
 var otelGlobalSilenceOnce sync.Once
