@@ -3,11 +3,14 @@
 # Lane bodies live in the eshu-hq/.github v3 reusable workflow; this file is
 # a thin caller that keeps path selection, the required context name, the
 # SARIF upload, and the scheduled findings issue. Stable lane names
-# (lint, test, race, boundary, shell, image, govulncheck, gosec, actionlint, docs-check)
-# are unchanged inside the reusable; only ci-complete is ever required.
+# (lint, test, race, boundary, shell, image, govulncheck, gosec, actionlint)
+# are preserved inside the reusable, plus docs-check added in v3; only
+# ci-complete is ever required.
 #
-# Path selection happens once, in the changes job (dorny/paths-filter). A PR
-# only pays for lanes its paths can affect:
+# Path selection for code/image/security lanes happens once, in the changes
+# job (dorny/paths-filter); docs-check runs unconditionally on every event via
+# run-docs-check: true. A PR only pays for path-gated lanes its paths can
+# affect:
 #
 # | PR changes                                          | Lanes that run              |
 # |-----------------------------------------------------|-----------------------------|
@@ -230,6 +233,7 @@ jobs:
       golangci-lint-version: v2.13.0
       gosec-fail-on-findings: ${{ github.event_name == 'schedule' }}
       run-actionlint: ${{ needs.changes.outputs.run-lint == 'true' }}
+      run-docs-check: true
 
   gosec-sarif:
     # The reusable keeps SARIF in an artifact so fork PRs stay read-only;

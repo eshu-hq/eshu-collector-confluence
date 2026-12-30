@@ -139,6 +139,9 @@ func callerContractViolations(doc workflowDoc) []string {
 	if actionlint, _ := with["run-actionlint"].(string); !strings.Contains(actionlint, "run-lint") {
 		violations = append(violations, "go-ci run-actionlint does not follow the lint lane: workflow changes must still lint the workflows")
 	}
+	if fmt.Sprintf("%v", with["run-docs-check"]) != "true" {
+		violations = append(violations, fmt.Sprintf("go-ci run-docs-check = %v, want true: docs-check must run unconditionally (including docs-only PRs)", with["run-docs-check"]))
+	}
 	complete, ok := doc.Jobs["ci-complete"]
 	if !ok {
 		violations = append(violations, "ci.yml has no ci-complete job: it stays the only required context")
