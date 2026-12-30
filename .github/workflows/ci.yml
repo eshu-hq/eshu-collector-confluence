@@ -1,17 +1,20 @@
 # Continuous integration for the Confluence collector.
 #
-# Lane bodies live in the eshu-hq/.github v2 reusable workflow; this file is
+# Lane bodies live in the eshu-hq/.github v3 reusable workflow; this file is
 # a thin caller that keeps path selection, the required context name, the
 # SARIF upload, and the scheduled findings issue. Stable lane names
 # (lint, test, race, boundary, shell, image, govulncheck, gosec, actionlint)
-# are unchanged inside the reusable; only ci-complete is ever required.
+# are preserved inside the reusable, plus docs-check added in v3; only
+# ci-complete is ever required.
 #
-# Path selection happens once, in the changes job (dorny/paths-filter). A PR
-# only pays for lanes its paths can affect:
+# Path selection for code/image/security lanes happens once, in the changes
+# job (dorny/paths-filter); docs-check runs unconditionally on every event via
+# run-docs-check: true. A PR only pays for path-gated lanes its paths can
+# affect:
 #
 # | PR changes                                          | Lanes that run              |
 # |-----------------------------------------------------|-----------------------------|
-# | Docs only (README, *.md, LICENSE)                 | none; ci-complete succeeds  |
+# | Docs only (README, *.md, LICENSE)                 | docs-check only; ci-complete succeeds |
 # | Go sources (**/*.go, CODEOWNERS, .gitignore, Make)  | lint, test, race, boundary, |
 # |                                                     | image (the Dockerfile builds |
 # |                                                     | the binary from them)       |
@@ -199,7 +202,7 @@ jobs:
 
   go-ci:
     needs: changes
-    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@4d01ab90baf5dd77c21cc1ee6bdf701332613449 # v2
+    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@84ec542767d3c917279e78f09f7a8b15092ce055 # v3
     permissions:
       contents: read
     with:
@@ -230,6 +233,7 @@ jobs:
       golangci-lint-version: v2.13.0
       gosec-fail-on-findings: ${{ github.event_name == 'schedule' }}
       run-actionlint: ${{ needs.changes.outputs.run-lint == 'true' }}
+      run-docs-check: true
 
   gosec-sarif:
     # The reusable keeps SARIF in an artifact so fork PRs stay read-only;
