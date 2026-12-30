@@ -11,7 +11,7 @@ import (
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 
-	"github.com/eshu-hq/eshu-collector-confluence/internal/scopecursor"
+	"github.com/eshu-hq/eshu-sdk/collector/scopecursor"
 )
 
 // collectAt runs one cursor-aware claim with the clock at the given time and

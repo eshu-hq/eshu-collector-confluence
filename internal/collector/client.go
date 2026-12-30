@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"path"
@@ -96,6 +97,11 @@ func NewHTTPClient(config HTTPClientConfig) (*HTTPClient, error) {
 	if baseURL.Scheme != "http" && baseURL.Scheme != "https" {
 		return nil, errors.New("confluence base_url must use http or https")
 	}
+	// Credentials travel in the Authorization header, so cleartext HTTP is
+	// allowed only to a loopback host (a local test double or a sidecar proxy).
+	if baseURL.Scheme == "http" && !isLoopbackHost(baseURL.Hostname()) {
+		return nil, errors.New("confluence base_url must use https unless the host is loopback")
+	}
 	creds := config.Credentials
 	if strings.TrimSpace(creds.BearerToken) == "" &&
 		(strings.TrimSpace(creds.Email) == "" || strings.TrimSpace(creds.APIToken) == "") {
@@ -142,6 +148,14 @@ func sameHostRedirects(base *url.URL) func(*http.Request, []*http.Request) error
 
 func sameOrigin(candidate, base *url.URL) bool {
 	return strings.EqualFold(candidate.Scheme, base.Scheme) && strings.EqualFold(candidate.Host, base.Host)
+}
+
+func isLoopbackHost(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 // GetSpace reads one Confluence space.
