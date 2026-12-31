@@ -99,8 +99,8 @@ go run ./cmd/collector seed --dest /tmp/collector-seed --image-ref ghcr.io/eshu-
 ## SDK pins and related repositories
 
 Built with Go `1.26.12` against `github.com/eshu-hq/eshu-sdk/collector`
-`v0.6.1-0.20261231031356-9fb3a9305f32`, `github.com/eshu-hq/eshu-sdk/otel` `v0.1.0`,
-`github.com/eshu-hq/eshu-sdk/runtimecontract` `v0.5.0`, and
+`v0.6.1`, `github.com/eshu-hq/eshu-sdk/otel` `v0.1.0`,
+`github.com/eshu-hq/eshu-sdk/runtimecontract` `v0.6.1`, and
 `github.com/eshu-hq/eshu-sdk/factschema` `v0.4.0` (see
 [`go.mod`](go.mod) and [`docs/reference/configuration.md`](docs/reference/configuration.md)).
 
