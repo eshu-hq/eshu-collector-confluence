@@ -12,7 +12,7 @@ const (
 	ComponentID = "dev.eshu.collector.confluence"
 	// CollectorKind is the collector family the activation is planned under.
 	CollectorKind = "documentation"
-	// SourceSystem names the observed source, matching the in-tree collector.
+	// SourceSystem names the observed documentation source system.
 	SourceSystem = "confluence"
 	// MetricsPrefix is the component-owned metric prefix from the manifest.
 	MetricsPrefix = "eshu_dp_confluence_collector_"

@@ -12,11 +12,11 @@ import (
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
 )
 
-// TestArbiterOlderPagesRemainInCompleteSnapshot is the arbiter regression
-// for the removed updated_since window: every claim is a full snapshot, so
-// older pages still present in the space are emitted alongside fresh ones
-// as a complete result with no trusted-deletion stamp.
-func TestArbiterOlderPagesRemainInCompleteSnapshot(t *testing.T) {
+// TestOlderPagesRemainInCompleteSnapshot verifies that every claim emits a
+// full snapshot without window filtering, so older pages still present in the
+// space are emitted alongside fresh ones as a complete result with no
+// trusted-deletion stamp.
+func TestOlderPagesRemainInCompleteSnapshot(t *testing.T) {
 	t.Parallel()
 
 	site := newFakeSite(t)
@@ -95,10 +95,10 @@ func TestTrustedDeletionOnlyStampedOnComplete(t *testing.T) {
 	}
 }
 
-// TestArbiterMultiSpaceUnionAndStableSourceID proves discovery emits the
+// TestMultiSpaceUnionAndStableSourceID proves discovery emits the
 // complete union of allowlisted spaces in one generation under a stable
 // site-derived source identity that does not move as spaces come and go.
-func TestArbiterMultiSpaceUnionAndStableSourceID(t *testing.T) {
+func TestMultiSpaceUnionAndStableSourceID(t *testing.T) {
 	t.Parallel()
 
 	site := multiSpaceSite(t)

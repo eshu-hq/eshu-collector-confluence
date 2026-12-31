@@ -148,7 +148,7 @@ func TestZZGoldenConfluence(t *testing.T) {
 		sort.Strings(requests)
 		golden["requests"] = requests
 		if len(transport.missed) > 0 {
-			t.Fatalf("%s: in-tree collector made requests with no recorded exchange: %v", name, transport.missed)
+			t.Fatalf("%s: collector made requests with no recorded exchange: %v", name, transport.missed)
 		}
 		encoded, err := json.MarshalIndent(golden, "", "  ")
 		if err != nil {

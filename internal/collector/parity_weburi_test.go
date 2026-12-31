@@ -10,19 +10,19 @@ import (
 	"testing"
 )
 
-// webUIFix pairs the URL this collector emits for a page with the URL the
-// in-tree collector recorded in the golden.
+// webUIFix pairs the URL this collector emits for a page with the unjoined
+// URL recorded in the golden baseline.
 type webUIFix struct {
 	expected string
-	inTree   string
+	baseline string
 }
 
 // webUIFixes returns, for each page in a recorded scenario whose `_links.webui`
-// is a root-relative path, the URL this collector must emit and the URL the
-// in-tree collector recorded. This collector concatenates the provider base
-// (`_links.base`, else the configured base) and the path; the in-tree collector
-// resolves the path against the base with RFC 3986 rules, which drops the
-// base path (/wiki on Cloud). The difference is listed in testdata/README.md.
+// is a root-relative path, the URL this collector must emit and the unjoined
+// URL recorded in the golden baseline. This collector concatenates the
+// provider base (`_links.base`, else the configured base) and the path; the
+// baseline resolved the path against the base with RFC 3986 rules, which drops
+// the base path (/wiki on Cloud). The difference is listed in testdata/README.md.
 // A page whose base has no path joins the same either way and has no entry.
 func webUIFixes(t *testing.T, scenario recordedScenario) map[string]webUIFix {
 	t.Helper()
@@ -41,11 +41,11 @@ func webUIFixes(t *testing.T, scenario recordedScenario) map[string]webUIFix {
 				if err != nil {
 					t.Fatalf("parse base %q: %v", base, err)
 				}
-				fix := webUIFix{expected: base + webui, inTree: parsed.Scheme + "://" + parsed.Host + webui}
+				fix := webUIFix{expected: base + webui, baseline: parsed.Scheme + "://" + parsed.Host + webui}
 				if previous, seen := fixes[id]; seen && previous != fix {
 					t.Fatalf("page %s is recorded with two different web UI links: %+v and %+v", id, previous, fix)
 				}
-				if fix.expected != fix.inTree {
+				if fix.expected != fix.baseline {
 					fixes[id] = fix
 				}
 			}
@@ -67,13 +67,12 @@ func webUIFixes(t *testing.T, scenario recordedScenario) map[string]webUIFix {
 	return fixes
 }
 
-// applyWebUIFix rewrites an in-tree golden fact to the URL this collector emits,
-// after proving the golden holds the in-tree form. The goldens stay as the
-// in-tree collector recorded them.
+// applyWebUIFix rewrites a golden baseline fact to the joined URL this
+// collector emits, after proving the golden holds the unjoined form.
 func applyWebUIFix(t *testing.T, fact goldenFact, fix webUIFix) goldenFact {
 	t.Helper()
-	if fact.SourceRef.SourceURI != fix.inTree {
-		t.Fatalf("golden source_uri %q is not the in-tree form %q", fact.SourceRef.SourceURI, fix.inTree)
+	if fact.SourceRef.SourceURI != fix.baseline {
+		t.Fatalf("golden source_uri %q is not the baseline form %q", fact.SourceRef.SourceURI, fix.baseline)
 	}
 	fact.SourceRef.SourceURI = fix.expected
 	if fact.Kind == FactKindDocument {
@@ -81,8 +80,8 @@ func applyWebUIFix(t *testing.T, fact goldenFact, fix webUIFix) goldenFact {
 		for key, value := range fact.Payload {
 			payload[key] = value
 		}
-		if payload["canonical_uri"] != fix.inTree {
-			t.Fatalf("golden canonical_uri %v is not the in-tree form %q", payload["canonical_uri"], fix.inTree)
+		if payload["canonical_uri"] != fix.baseline {
+			t.Fatalf("golden canonical_uri %v is not the baseline form %q", payload["canonical_uri"], fix.baseline)
 		}
 		payload["canonical_uri"] = fix.expected
 		fact.Payload = payload
@@ -103,8 +102,8 @@ func TestParityExercisesTheWebUIDifference(t *testing.T) {
 		t.Fatalf("space-basic has %d pages with a rewritten web UI link, want 3: %v", len(fixes), fixes)
 	}
 	for id, fix := range fixes {
-		if !strings.Contains(fix.expected, "/wiki/spaces/") || strings.Contains(fix.inTree, "/wiki/") {
-			t.Errorf("page %s: expected %q and in-tree %q do not differ by the /wiki path", id, fix.expected, fix.inTree)
+		if !strings.Contains(fix.expected, "/wiki/spaces/") || strings.Contains(fix.baseline, "/wiki/") {
+			t.Errorf("page %s: expected %q and baseline %q do not differ by the /wiki path", id, fix.expected, fix.baseline)
 		}
 	}
 }

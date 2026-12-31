@@ -60,7 +60,7 @@ func TestConfigExampleIsALoadableActivation(t *testing.T) {
 	}
 	if file.Host.SourceSystem != SourceSystem || file.Host.Scope.Kind != "documentation_source" ||
 		file.Host.Scope.ID != "doc-source:confluence:confluence.example.invalid:12345" {
-		t.Errorf("host = %+v, want the in-tree scope id shape", file.Host)
+		t.Errorf("host = %+v, want the canonical documentation_source scope id shape", file.Host)
 	}
 	if file.Process.Command != "./collector" || len(file.Process.Args) != 1 || file.Process.Args[0] != "--sdk-stdio" {
 		t.Errorf("process = %+v", file.Process)

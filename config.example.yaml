@@ -5,10 +5,10 @@
 # Run one activation per scope. Every host below is the reserved .invalid TLD:
 # replace the values, never commit a real host, token, or user.
 
-# host: the claim identity the workflow coordinator plans against. Set scope.id
-# to the id the in-tree collector used, so documentation read truth continues
-# across the cutover: doc-source:confluence:<lower-case host>:<space id>. In
-# page-tree mode the in-tree id carries the space id of the first page read.
+# host: the claim identity the workflow coordinator plans against. Use the
+# canonical documentation source scope shape so document identity stays stable:
+# doc-source:confluence:<lower-case host>:<space id>. In page-tree mode, use
+# the space id of the root page.
 host:
   sourceSystem: confluence
   scope:

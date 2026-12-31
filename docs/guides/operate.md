@@ -63,15 +63,15 @@ a retryable claim for another try until its attempt limit (10) is
 spent, then sets the work aside (dead-letters it) and keeps the last
 failure class. The collector sets no retry limit of its own.
 
-## Before you switch a live space over
+## Before enabling a live space
 
 Two checks save trouble later. First, measure the largest space's read
 time (the status row's `source_latency_ms`, or time a local run) and
-make sure it fits inside the worker lease. Second, compare a few
+make sure it fits inside the worker lease. Second, verify a few
 stored page addresses (`canonical_uri`) against the live site: this
 collector joins the base address and page path so Cloud pages keep
-their `/wiki` prefix (which the built-in collector dropped), storing a
-fresh snapshot on the first claim after cutover.
+their `/wiki` prefix, storing a fresh snapshot when canonical URLs
+change.
 
 ## Troubleshooting
 

@@ -23,12 +23,10 @@ func sourceFactOf(t *testing.T, result sdk.Result) sdk.Fact {
 	return sdk.Fact{}
 }
 
-// TestSourceFactDoesNotBorrowTheConfiguredSpaceID pins review finding F9. The
-// in-tree collector names the source with the space response's own id, name,
-// and key, falling back only to the root page id. It never uses the configured
-// space id, and the external id feeds the source stable key, so borrowing it
-// would store a different source than the in-tree collector did when the space
-// response carries no identity.
+// TestSourceFactDoesNotBorrowTheConfiguredSpaceID proves the source fact names
+// the source with the space response's own id, name, and key, falling back
+// only to the root page id. It never uses the configured space id, because the
+// external id feeds the source stable key.
 func TestSourceFactDoesNotBorrowTheConfiguredSpaceID(t *testing.T) {
 	t.Parallel()
 

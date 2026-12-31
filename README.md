@@ -59,6 +59,26 @@ read a live space):
 go run ./cmd/collector --sdk-stdio < request.example.json
 ```
 
+Stage the binary and stamped manifest into a shared extension directory (container seed mode; falls back to `COLLECTOR_IMAGE_REF` when `--image-ref` is omitted):
+
+```bash
+go run ./cmd/collector seed --dest /tmp/collector-seed --image-ref ghcr.io/eshu-hq/eshu-collector-confluence@sha256:0000000000000000000000000000000000000000000000000000000000000000
+```
+
+## Runtime environment variables
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `ESHU_CONFLUENCE_EMAIL` | unset | Atlassian account email for Basic auth (override name via `config.credentials.email_env`). |
+| `ESHU_CONFLUENCE_API_TOKEN` | unset | Confluence Cloud API token for Basic auth (override name via `config.credentials.api_token_env`). |
+| `ESHU_CONFLUENCE_BEARER_TOKEN` | unset | OAuth 2.0 or scoped service-account Bearer token; takes precedence over Basic auth (override name via `config.credentials.bearer_token_env`). |
+| `COLLECTOR_IMAGE_REF` | unset | Optional digest-pinned `name@sha256:<64 hex>` stamped by `collector seed` when `--image-ref` is omitted. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | unset | Optional OTLP collector endpoint for bounded trace export. |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | `grpc` | OTLP transport protocol (`grpc` or `http/protobuf`). |
+| `OTEL_EXPORTER_OTLP_INSECURE` | `false` | Set `true` to disable TLS for bare `host:port` OTLP endpoints. |
+| `TRACEPARENT` | unset | Fallback W3C `traceparent` header when `request.trace_context` is omitted. |
+| `TRACESTATE` | unset | Optional fallback W3C `tracestate` header paired with `TRACEPARENT`. |
+
 ## Documentation
 
 | Page | Summary |
@@ -74,7 +94,7 @@ go run ./cmd/collector --sdk-stdio < request.example.json
 | [Example request](request.example.json) | Sanitized `collector-sdk/v1alpha1` stdio request fixture |
 | [Manifest](manifest.yaml) | Component identity, fact declarations, and compatible core range |
 | [Grant requests](grant.example.json) | Producer grant requests for the four core documentation fact kinds |
-| [Parity fixtures](testdata/README.md) | Recorded v2 exchanges and intentional differences from the built-in collector |
+| [Parity fixtures](testdata/README.md) | Recorded v2 exchanges, golden outputs, and documented behavior notes |
 
 ## SDK pins and related repositories
 

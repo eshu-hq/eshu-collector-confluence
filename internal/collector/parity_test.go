@@ -23,10 +23,9 @@ import (
 
 // The parity test replays the recorded Confluence HTTP fixtures in
 // testdata/source through this collector and compares the facts with the
-// golden output the in-tree collector produced for the same fixtures
-// (testdata/golden, see testdata/README.md). Parity is judged on fact kind,
-// stable key, payload, source reference, scope, and generation semantics. It
-// is not judged on FactID, which the host builds.
+// recorded golden baseline (testdata/golden, see testdata/README.md). Parity
+// is judged on fact kind, stable key, payload, source reference, scope, and
+// generation semantics. It is not judged on FactID, which the host builds.
 
 type recordedExchange struct {
 	Method  string            `json:"method"`
@@ -216,7 +215,7 @@ func TestParityWithTheInTreeCollector(t *testing.T) {
 				got := collector.Collect(t.Context(), claim)
 
 				if len(transport.missed) > 0 {
-					t.Fatalf("requests with no recorded exchange (request shape drifted from the in-tree collector): %v", transport.missed)
+					t.Fatalf("requests with no recorded exchange (request shape drifted from golden): %v", transport.missed)
 				}
 				switch want.Outcome {
 				case "collected":
@@ -262,7 +261,7 @@ func assertCollectedParity(t *testing.T, got sdk.Result, want golden, claim sdk.
 		t.Errorf("scope id = %q, want %q", got.Claim.Scope.ID, want.Scope.ID)
 	}
 	if got.Generation.ID != claim.GenerationID {
-		t.Errorf("generation id = %q, want the host claim generation (the in-tree id is content-addressed; see testdata/README.md)", got.Generation.ID)
+		t.Errorf("generation id = %q, want the host claim generation (see testdata/README.md)", got.Generation.ID)
 	}
 	if got.Generation.TrustedDeletion != want.Generation.TrustedDeletion {
 		t.Errorf("generation trusted_deletion = %v, want %v", got.Generation.TrustedDeletion, want.Generation.TrustedDeletion)
@@ -315,7 +314,7 @@ func assertCollectedParity(t *testing.T, got sdk.Result, want golden, claim sdk.
 	}
 	for key := range gotFacts {
 		if !wantKeys[key] {
-			t.Errorf("extra fact %s not emitted by the in-tree collector", key)
+			t.Errorf("extra fact %s not present in golden baseline", key)
 		}
 	}
 }
@@ -328,14 +327,14 @@ func assertSameRequests(t *testing.T, transport *fixtureTransport, want golden) 
 	}
 	sort.Strings(got)
 	if !reflect.DeepEqual(got, want.Requests) {
-		t.Errorf("provider requests differ from the in-tree collector:\n got %v\nwant %v", got, want.Requests)
+		t.Errorf("provider requests differ from golden baseline:\n got %v\nwant %v", got, want.Requests)
 	}
 }
 
 func assertRetryParity(t *testing.T, got sdk.Result, want golden) {
 	t.Helper()
 	if got.State != sdk.ResultRetryable {
-		t.Fatalf("State = %q, want retryable where the in-tree collector schedules a retry", got.State)
+		t.Fatalf("State = %q, want retryable for retry_scheduled golden", got.State)
 	}
 	assertHostAccepts(t, got)
 	seconds := got.Statuses[0].RetryAfterSeconds
@@ -354,10 +353,9 @@ func assertRetryParity(t *testing.T, got sdk.Result, want golden) {
 	}
 }
 
-// errorMapping is the documented translation of the in-tree failure to this
-// collector's result. server-500 is an intentional difference: the in-tree
-// collector exits and restarts on a 500, which is a retry in effect, so this
-// collector asks the host for a bounded retry instead of dead-lettering.
+// errorMapping maps recorded baseline error scenarios to this collector's
+// result state and failure class. server-500 intentionally maps to retryable
+// so the host applies bounded backoff instead of dead-lettering immediately.
 var errorMapping = map[string]struct {
 	state sdk.ResultState
 	class string
@@ -371,7 +369,7 @@ func assertErrorParity(t *testing.T, name string, got sdk.Result, want golden) {
 	t.Helper()
 	expected, ok := errorMapping[name]
 	if !ok {
-		t.Fatalf("scenario %s has no documented error mapping (in-tree error %q)", name, want.Error)
+		t.Fatalf("scenario %s has no documented error mapping (golden error %q)", name, want.Error)
 	}
 	if got.State != expected.state || failureClassOf(t, got) != expected.class {
 		t.Errorf("state %q class %q, want %q %q", got.State, failureClassOf(t, got), expected.state, expected.class)

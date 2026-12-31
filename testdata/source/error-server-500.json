@@ -1,5 +1,5 @@
 {
-  "description": "HTTP 500 reading the space (the in-tree collector treats it as fatal; this collector retries it).",
+  "description": "HTTP 500 reading the space (mapped to a retryable result by this collector).",
   "mode": "space",
   "config": {
     "base_url": "https://confluence.example.invalid/wiki",
