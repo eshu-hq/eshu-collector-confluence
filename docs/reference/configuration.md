@@ -161,8 +161,8 @@ Exact module versions from [`go.mod`](../../go.mod):
 | Module | Version |
 | --- | --- |
 | Go | `1.26.12` |
-| `github.com/eshu-hq/eshu-sdk/collector` | `v0.6.0` |
-| `github.com/eshu-hq/eshu-sdk/factschema` | `v0.2.0` |
+| `github.com/eshu-hq/eshu-sdk/collector` | `v0.6.1-0.20261231031356-9fb3a9305f32` |
+| `github.com/eshu-hq/eshu-sdk/factschema` | `v0.4.0` |
 | `github.com/eshu-hq/eshu-sdk/otel` | `v0.1.0` |
 | `github.com/eshu-hq/eshu-sdk/runtimecontract` | `v0.5.0` |
 | `github.com/go-logr/logr` | `v1.4.4` |

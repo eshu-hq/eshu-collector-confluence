@@ -99,9 +99,9 @@ go run ./cmd/collector seed --dest /tmp/collector-seed --image-ref ghcr.io/eshu-
 ## SDK pins and related repositories
 
 Built with Go `1.26.12` against `github.com/eshu-hq/eshu-sdk/collector`
-`v0.6.0`, `github.com/eshu-hq/eshu-sdk/otel` `v0.1.0`,
+`v0.6.1-0.20261231031356-9fb3a9305f32`, `github.com/eshu-hq/eshu-sdk/otel` `v0.1.0`,
 `github.com/eshu-hq/eshu-sdk/runtimecontract` `v0.5.0`, and
-`github.com/eshu-hq/eshu-sdk/factschema` `v0.2.0` (see
+`github.com/eshu-hq/eshu-sdk/factschema` `v0.4.0` (see
 [`go.mod`](go.mod) and [`docs/reference/configuration.md`](docs/reference/configuration.md)).
 
 - [Central Eshu documentation](https://docs.geteshu.com/) ([source in `eshu-hq/eshu`](https://github.com/eshu-hq/eshu/tree/main/docs/public)) covers the Eshu context graph, component host, and operator guides.
@@ -113,7 +113,8 @@ Built with Go `1.26.12` against `github.com/eshu-hq/eshu-sdk/collector`
 
 Run `make ci` for the full local gate (vet, `golangci-lint`, formatting,
 `go mod tidy`, `actionlint`, 500-line file cap, tests, and `-race` with a 90%
-coverage floor); see [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities
+coverage floor), or run the producer-fixture conformance check directly with
+`go test -v -count=1 -run TestProducerFixtureConformance ./...`; see [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities
 or credential/content leak vectors privately via
 [GitHub Private Vulnerability Reporting](https://github.com/eshu-hq/eshu/security/advisories/new)
 per the [Eshu security policy](https://github.com/eshu-hq/.github/blob/main/SECURITY.md),
