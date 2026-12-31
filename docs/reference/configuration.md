@@ -38,9 +38,9 @@ token; the checked-in examples use the reserved `.invalid` TLD.
 | `limits.max_response_bytes` | Maximum bytes read from a single HTTP response (default `16777216`) |
 | `limits.max_cursor_pages` | Maximum paginated requests in one cursor walk before reporting truncation (default `200`) |
 
-To preserve document identity when migrating from Eshu's built-in collector,
-set `host.scope.id` to `doc-source:confluence:<lower-case host>:<space id>` (in
-page-tree mode, use the space ID of the root page). In `discover_spaces` mode,
+Set `host.scope.id` to `doc-source:confluence:<lower-case host>:<space id>`
+so document identity stays stable across claims (in page-tree mode, use the
+space ID of the root page). In `discover_spaces` mode,
 `documentation_source` uses external ID `site:<lower-case host>` so adding or
 archiving spaces does not re-key the source; unreadable discovered spaces are
 skipped and reported `partial`.
@@ -161,8 +161,8 @@ Exact module versions from [`go.mod`](../../go.mod):
 | Module | Version |
 | --- | --- |
 | Go | `1.26.12` |
-| `github.com/eshu-hq/eshu-sdk/collector` | `v0.6.0` |
-| `github.com/eshu-hq/eshu-sdk/factschema` | `v0.2.0` |
+| `github.com/eshu-hq/eshu-sdk/collector` | `v0.6.1-0.20261231031356-9fb3a9305f32` |
+| `github.com/eshu-hq/eshu-sdk/factschema` | `v0.4.0` |
 | `github.com/eshu-hq/eshu-sdk/otel` | `v0.1.0` |
 | `github.com/eshu-hq/eshu-sdk/runtimecontract` | `v0.5.0` |
 | `github.com/go-logr/logr` | `v1.4.4` |

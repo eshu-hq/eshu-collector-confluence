@@ -113,10 +113,10 @@ func TestCleanText(t *testing.T) {
 	}
 }
 
-func TestHashTextMatchesTheInTreePrefixedSHA256(t *testing.T) {
+func TestHashTextMatchesPrefixedSHA256(t *testing.T) {
 	t.Parallel()
 
-	// sha256("") with the in-tree "sha256:" prefix.
+	// sha256("") with the canonical "sha256:" prefix.
 	if got := hashText(""); got != "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" {
 		t.Errorf("hashText(empty) = %q", got)
 	}

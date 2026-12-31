@@ -1,0 +1,507 @@
+{
+  "claim": {
+    "attempt": 1,
+    "collector_kind": "documentation",
+    "component_id": "dev.eshu.collector.confluence",
+    "config_handle": "component-config:confluence",
+    "deadline": "2026-10-01T13:00:00Z",
+    "fencing_token": "7",
+    "generation_id": "canonical-generation-b208f4dd838aef5b",
+    "instance_id": "confluence-eng",
+    "scope": {
+      "id": "doc-source:confluence:confluence.example.test:12345",
+      "kind": "documentation_source"
+    },
+    "source_run_id": "component-generation:abc",
+    "source_system": "confluence",
+    "work_item_id": "component-work:abc"
+  },
+  "facts": [
+    {
+      "kind": "documentation_document",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "acl_summary": {
+          "is_partial": true,
+          "partial_reason": "confluence_page_restrictions_not_collected",
+          "source_acl_state": "partial",
+          "visibility": "credential_viewable"
+        },
+        "ancestors": [
+          "1001"
+        ],
+        "canonical_uri": "https://confluence.example.test/wiki/spaces/ENG/pages/1002",
+        "content_hash": "sha256:de8a1b46d448e1f88b50693e544002d14179c8af84b2e757bd71eccbc486ffd9",
+        "document_class": "runbook",
+        "document_id": "doc:confluence:1002",
+        "document_type": "page",
+        "document_updated_at": "2026-09-12T09:30:00.000Z",
+        "external_id": "1002",
+        "format": "storage",
+        "owner_refs": [
+          {
+            "id": "u-102",
+            "kind": "confluence_user"
+          }
+        ],
+        "parent_document_id": "doc:confluence:1001",
+        "revision_id": "1",
+        "source_id": "doc-source:confluence:confluence.example.test:12345",
+        "source_metadata": {
+          "author_id": "u-102",
+          "owner_id": "",
+          "space_id": "12345",
+          "status": "current"
+        },
+        "space_key": "ENG",
+        "title": "On-call Guide",
+        "version_author_id": "u-102"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "observed",
+      "source_ref": {
+        "fact_key": "3d5f9e6fabc44ed2a5d2d012e41b586c6e931fb61dce89f38f151f46cd5d712e",
+        "generation_id": "canonical-generation-b208f4dd838aef5b",
+        "record_id": "1002",
+        "scope_id": "doc-source:confluence:confluence.example.test:12345",
+        "source_system": "confluence",
+        "uri": "https://confluence.example.test/wiki/spaces/ENG/pages/1002"
+      },
+      "stable_key": "3d5f9e6fabc44ed2a5d2d012e41b586c6e931fb61dce89f38f151f46cd5d712e"
+    },
+    {
+      "kind": "documentation_document",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "acl_summary": {
+          "is_partial": true,
+          "partial_reason": "confluence_page_restrictions_not_collected",
+          "source_acl_state": "partial",
+          "visibility": "credential_viewable"
+        },
+        "canonical_uri": "https://confluence.example.test/wiki/spaces/ENG/pages/1001",
+        "content_hash": "sha256:32d750d8dbc42bf2327aee7cb1f6124473c9bfc5d0ab604bb2147d6659502be1",
+        "document_class": "runbook",
+        "document_id": "doc:confluence:1001",
+        "document_type": "page",
+        "document_updated_at": "2026-09-10T08:00:00.000Z",
+        "external_id": "1001",
+        "format": "storage",
+        "labels": [
+          "runbook",
+          "platform"
+        ],
+        "owner_refs": [
+          {
+            "id": "u-100",
+            "kind": "confluence_user"
+          }
+        ],
+        "revision_id": "3",
+        "source_id": "doc-source:confluence:confluence.example.test:12345",
+        "source_metadata": {
+          "author_id": "u-101",
+          "owner_id": "u-100",
+          "space_id": "12345",
+          "status": "current"
+        },
+        "space_key": "ENG",
+        "title": "Platform Runbook",
+        "version_author_id": "u-101"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "observed",
+      "source_ref": {
+        "fact_key": "cb84504fe61ff3d83c54f04caab663d9e8d3a43857cfdab412e3bb22517ceaec",
+        "generation_id": "canonical-generation-b208f4dd838aef5b",
+        "record_id": "1001",
+        "scope_id": "doc-source:confluence:confluence.example.test:12345",
+        "source_system": "confluence",
+        "uri": "https://confluence.example.test/wiki/spaces/ENG/pages/1001"
+      },
+      "stable_key": "cb84504fe61ff3d83c54f04caab663d9e8d3a43857cfdab412e3bb22517ceaec"
+    },
+    {
+      "kind": "documentation_document",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "acl_summary": {
+          "is_partial": true,
+          "partial_reason": "confluence_page_restrictions_not_collected",
+          "source_acl_state": "partial",
+          "visibility": "credential_viewable"
+        },
+        "ancestors": [
+          "1001"
+        ],
+        "canonical_uri": "https://confluence.example.test/wiki/spaces/ENG/pages/1003",
+        "content_hash": "sha256:0d56ca6c395c46af4afe7b9a9559ddc216cbf7dd5ecdf38caf4d2cb8980aa3b9",
+        "document_class": "general",
+        "document_id": "doc:confluence:1003",
+        "document_type": "page",
+        "document_updated_at": "2026-09-14T10:15:30.123Z",
+        "external_id": "1003",
+        "format": "storage",
+        "labels": [
+          "notes"
+        ],
+        "owner_refs": [
+          {
+            "id": "u-103",
+            "kind": "confluence_user"
+          }
+        ],
+        "parent_document_id": "doc:confluence:1001",
+        "revision_id": "7",
+        "source_id": "doc-source:confluence:confluence.example.test:12345",
+        "source_metadata": {
+          "author_id": "",
+          "owner_id": "u-103",
+          "space_id": "12345",
+          "status": "current"
+        },
+        "space_key": "ENG",
+        "title": "Unicode — Notes ☃"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "observed",
+      "source_ref": {
+        "fact_key": "ec0f744847444ac25a2e06f378113eda3c7e6329b62bb0ae11c378f79611cfd4",
+        "generation_id": "canonical-generation-b208f4dd838aef5b",
+        "record_id": "1003",
+        "scope_id": "doc-source:confluence:confluence.example.test:12345",
+        "source_system": "confluence",
+        "uri": "https://confluence.example.test/wiki/spaces/ENG/pages/1003"
+      },
+      "stable_key": "ec0f744847444ac25a2e06f378113eda3c7e6329b62bb0ae11c378f79611cfd4"
+    },
+    {
+      "kind": "documentation_link",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "anchor_text_hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "document_id": "doc:confluence:1001",
+        "link_id": "link:3",
+        "revision_id": "3",
+        "section_id": "s1",
+        "target_kind": "confluence_reference",
+        "target_uri": "confluence:page-title:Design Notes"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "observed",
+      "source_ref": {
+        "fact_key": "0285217e0f97b80c6ddfe12541799dabae1e9a795485e1cf25183b2291605b58",
+        "generation_id": "canonical-generation-b208f4dd838aef5b",
+        "record_id": "1001",
+        "scope_id": "doc-source:confluence:confluence.example.test:12345",
+        "source_system": "confluence",
+        "uri": "https://confluence.example.test/wiki/spaces/ENG/pages/1001"
+      },
+      "stable_key": "0285217e0f97b80c6ddfe12541799dabae1e9a795485e1cf25183b2291605b58"
+    },
+    {
+      "kind": "documentation_link",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "anchor_text": "escalation",
+        "anchor_text_hash": "sha256:ac4b504daa20a3fde09e97f725b1b037dc7ef946b34504f1cc0a2ac558dd8087",
+        "document_id": "doc:confluence:1002",
+        "link_id": "link:1",
+        "revision_id": "1",
+        "section_id": "s1",
+        "target_kind": "external_uri",
+        "target_uri": "https://docs.example.test/escalation"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "observed",
+      "source_ref": {
+        "fact_key": "02f240d7df3a5634ad8a3cc3f60bb5b65a18c8fbc0354676a805b9dffdfe5446",
+        "generation_id": "canonical-generation-b208f4dd838aef5b",
+        "record_id": "1002",
+        "scope_id": "doc-source:confluence:confluence.example.test:12345",
+        "source_system": "confluence",
+        "uri": "https://confluence.example.test/wiki/spaces/ENG/pages/1002"
+      },
+      "stable_key": "02f240d7df3a5634ad8a3cc3f60bb5b65a18c8fbc0354676a805b9dffdfe5446"
+    },
+    {
+      "kind": "documentation_link",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "anchor_text": "On-call Guide",
+        "anchor_text_hash": "sha256:49f52b9ddbacba7bd2998107946c35e63c7d2f2a8960f15751539dd2de0f5901",
+        "document_id": "doc:confluence:1001",
+        "link_id": "link:2",
+        "revision_id": "3",
+        "section_id": "s1",
+        "target_kind": "confluence_reference",
+        "target_uri": "confluence:page:1002"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "observed",
+      "source_ref": {
+        "fact_key": "126f78bd6e1444c3f7b49560ec192e996e24f643392ac18e88e2252fe13c71d1",
+        "generation_id": "canonical-generation-b208f4dd838aef5b",
+        "record_id": "1001",
+        "scope_id": "doc-source:confluence:confluence.example.test:12345",
+        "source_system": "confluence",
+        "uri": "https://confluence.example.test/wiki/spaces/ENG/pages/1001"
+      },
+      "stable_key": "126f78bd6e1444c3f7b49560ec192e996e24f643392ac18e88e2252fe13c71d1"
+    },
+    {
+      "kind": "documentation_link",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "anchor_text": "status board",
+        "anchor_text_hash": "sha256:3d0a1148734f150e348b7bcde827d57d00f1738924708c128eee5ca06e8119e9",
+        "document_id": "doc:confluence:1001",
+        "link_id": "link:5",
+        "revision_id": "3",
+        "section_id": "s1",
+        "target_kind": "external_uri",
+        "target_uri": "https://status.example.test/board"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "observed",
+      "source_ref": {
+        "fact_key": "37778947be48089cbd1ea99e4ea89790a0c9d314efc09b5e1d94fb5802fab268",
+        "generation_id": "canonical-generation-b208f4dd838aef5b",
+        "record_id": "1001",
+        "scope_id": "doc-source:confluence:confluence.example.test:12345",
+        "source_system": "confluence",
+        "uri": "https://confluence.example.test/wiki/spaces/ENG/pages/1001"
+      },
+      "stable_key": "37778947be48089cbd1ea99e4ea89790a0c9d314efc09b5e1d94fb5802fab268"
+    },
+    {
+      "kind": "documentation_link",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "anchor_text_hash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "document_id": "doc:confluence:1001",
+        "link_id": "link:4",
+        "revision_id": "3",
+        "section_id": "s1",
+        "target_kind": "confluence_reference",
+        "target_uri": "confluence:attachment:topology.png"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "observed",
+      "source_ref": {
+        "fact_key": "6dc401750d81aede150c406e02925a134d3098a5aee989828488739d7aec8ecd",
+        "generation_id": "canonical-generation-b208f4dd838aef5b",
+        "record_id": "1001",
+        "scope_id": "doc-source:confluence:confluence.example.test:12345",
+        "source_system": "confluence",
+        "uri": "https://confluence.example.test/wiki/spaces/ENG/pages/1001"
+      },
+      "stable_key": "6dc401750d81aede150c406e02925a134d3098a5aee989828488739d7aec8ecd"
+    },
+    {
+      "kind": "documentation_link",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "anchor_text": "platform overview",
+        "anchor_text_hash": "sha256:7eed19ef0a7f5ab19f9b44a8b1d0643a70aa4ec1762761f74d28c55243dc78bd",
+        "document_id": "doc:confluence:1001",
+        "link_id": "link:1",
+        "revision_id": "3",
+        "section_id": "s1",
+        "target_kind": "external_uri",
+        "target_uri": "https://docs.example.test/platform/overview"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "observed",
+      "source_ref": {
+        "fact_key": "73397dd78a07e5a3529687e1530a3ef3f283a1d62c0498e7a352d1540255ddc9",
+        "generation_id": "canonical-generation-b208f4dd838aef5b",
+        "record_id": "1001",
+        "scope_id": "doc-source:confluence:confluence.example.test:12345",
+        "source_system": "confluence",
+        "uri": "https://confluence.example.test/wiki/spaces/ENG/pages/1001"
+      },
+      "stable_key": "73397dd78a07e5a3529687e1530a3ef3f283a1d62c0498e7a352d1540255ddc9"
+    },
+    {
+      "kind": "documentation_link",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "anchor_text": "escalation again",
+        "anchor_text_hash": "sha256:2e9ff2a5d4fb496da053031d11988e5ac73e36b43cc4234698a63345cc5e5aad",
+        "document_id": "doc:confluence:1002",
+        "link_id": "link:2",
+        "revision_id": "1",
+        "section_id": "s1",
+        "target_kind": "external_uri",
+        "target_uri": "https://docs.example.test/escalation"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "observed",
+      "source_ref": {
+        "fact_key": "8a637e1d2c2f63889fa2f7bfd5561f6e20252e4ba0901534398de6baed4926ce",
+        "generation_id": "canonical-generation-b208f4dd838aef5b",
+        "record_id": "1002",
+        "scope_id": "doc-source:confluence:confluence.example.test:12345",
+        "source_system": "confluence",
+        "uri": "https://confluence.example.test/wiki/spaces/ENG/pages/1002"
+      },
+      "stable_key": "8a637e1d2c2f63889fa2f7bfd5561f6e20252e4ba0901534398de6baed4926ce"
+    },
+    {
+      "kind": "documentation_section",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "content": "Start with the platform overview , then read On-call Guide . Design notes live in and the diagram is . status board page the on-call",
+        "content_format": "text",
+        "document_id": "doc:confluence:1001",
+        "excerpt_hash": "sha256:ec8e5023f0478f4904af6f75a8bc04cb3d8262e5c27deb86596e1e5b1e005739",
+        "heading_level": 1,
+        "heading_text": "Platform Runbook",
+        "ordinal_path": [
+          1
+        ],
+        "revision_id": "3",
+        "section_anchor": "platform-runbook",
+        "section_id": "s1",
+        "source_end_ref": "storage:platform-runbook",
+        "source_metadata": {
+          "source_format": "storage"
+        },
+        "source_start_ref": "storage:platform-runbook",
+        "text_hash": "sha256:ec8e5023f0478f4904af6f75a8bc04cb3d8262e5c27deb86596e1e5b1e005739"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "observed",
+      "source_ref": {
+        "fact_key": "891cbcd328034ac45fb244fa3e122647f1aed6a14c19796260954ee2dddcc941",
+        "generation_id": "canonical-generation-b208f4dd838aef5b",
+        "record_id": "1001",
+        "scope_id": "doc-source:confluence:confluence.example.test:12345",
+        "source_system": "confluence",
+        "uri": "https://confluence.example.test/wiki/spaces/ENG/pages/1001"
+      },
+      "stable_key": "891cbcd328034ac45fb244fa3e122647f1aed6a14c19796260954ee2dddcc941"
+    },
+    {
+      "kind": "documentation_section",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "content": "Café & crème <tag> done",
+        "content_format": "text",
+        "document_id": "doc:confluence:1003",
+        "excerpt_hash": "sha256:a867d1075b963f638a0d2939bd2227d746ea8e2425ba5814d044a21cb21a346a",
+        "heading_text": "Unicode — Notes ☃",
+        "ordinal_path": [
+          1
+        ],
+        "revision_id": "7",
+        "section_anchor": "body",
+        "section_id": "s1",
+        "source_end_ref": "storage:body",
+        "source_metadata": {
+          "source_format": "storage"
+        },
+        "source_start_ref": "storage:body",
+        "text_hash": "sha256:a867d1075b963f638a0d2939bd2227d746ea8e2425ba5814d044a21cb21a346a"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "observed",
+      "source_ref": {
+        "fact_key": "bf6c69392af32e06d0a9fbde92d4f0a0c35ae448f72a5740e88deb44aff014cb",
+        "generation_id": "canonical-generation-b208f4dd838aef5b",
+        "record_id": "1003",
+        "scope_id": "doc-source:confluence:confluence.example.test:12345",
+        "source_system": "confluence",
+        "uri": "https://confluence.example.test/wiki/spaces/ENG/pages/1003"
+      },
+      "stable_key": "bf6c69392af32e06d0a9fbde92d4f0a0c35ae448f72a5740e88deb44aff014cb"
+    },
+    {
+      "kind": "documentation_section",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "content": "Escalate via escalation or escalation again .",
+        "content_format": "text",
+        "document_id": "doc:confluence:1002",
+        "excerpt_hash": "sha256:6e23782222ec711a904e9a824f672019e1cda4b0ee2437158cd4c8122cb642ba",
+        "heading_text": "On-call Guide",
+        "ordinal_path": [
+          1
+        ],
+        "revision_id": "1",
+        "section_anchor": "body",
+        "section_id": "s1",
+        "source_end_ref": "storage:body",
+        "source_metadata": {
+          "source_format": "storage"
+        },
+        "source_start_ref": "storage:body",
+        "text_hash": "sha256:6e23782222ec711a904e9a824f672019e1cda4b0ee2437158cd4c8122cb642ba"
+      },
+      "schema_version": "1.1.0",
+      "source_confidence": "observed",
+      "source_ref": {
+        "fact_key": "f75ba08a3acc7b65912bd6b2f22c875e4f170ba6ee3c233b122b92b6ebe1711d",
+        "generation_id": "canonical-generation-b208f4dd838aef5b",
+        "record_id": "1002",
+        "scope_id": "doc-source:confluence:confluence.example.test:12345",
+        "source_system": "confluence",
+        "uri": "https://confluence.example.test/wiki/spaces/ENG/pages/1002"
+      },
+      "stable_key": "f75ba08a3acc7b65912bd6b2f22c875e4f170ba6ee3c233b122b92b6ebe1711d"
+    },
+    {
+      "kind": "documentation_source",
+      "observed_at": "2000-01-01T00:00:00Z",
+      "payload": {
+        "acl_summary": {
+          "is_partial": true,
+          "partial_reason": "confluence_source_restrictions_not_collected",
+          "source_acl_state": "partial",
+          "visibility": "credential_viewable"
+        },
+        "base_uri": "https://confluence.example.test/wiki",
+        "display_name": "Engineering Handbook",
+        "external_id": "12345",
+        "labels": [
+          "ENG"
+        ],
+        "source_id": "doc-source:confluence:confluence.example.test:12345",
+        "source_metadata": {
+          "coverage_warning": "complete",
+          "failure_count": "0",
+          "max_total_pages": "5000",
+          "page_count": "3",
+          "sync_status": "complete"
+        },
+        "source_system": "confluence",
+        "source_type": "confluence_space"
+      },
+      "schema_version": "1.0.0",
+      "source_confidence": "observed",
+      "source_ref": {
+        "fact_key": "479bc25b9f7b65aa087d95cecd091ffeebff5bc2c40f16bd8d830ca815684e73",
+        "generation_id": "canonical-generation-b208f4dd838aef5b",
+        "record_id": "12345",
+        "scope_id": "doc-source:confluence:confluence.example.test:12345",
+        "source_system": "confluence",
+        "uri": "https://confluence.example.test/wiki"
+      },
+      "stable_key": "479bc25b9f7b65aa087d95cecd091ffeebff5bc2c40f16bd8d830ca815684e73"
+    }
+  ],
+  "generation": {
+    "freshness_hint": "sha256:646e9d5098a1912cd9b532bb703641de0cef85de826285339d4a103235335be1",
+    "id": "canonical-generation-b208f4dd838aef5b",
+    "observed_at": "2000-01-01T00:00:00Z"
+  },
+  "protocol_version": "collector-sdk/v1alpha1",
+  "state": "complete",
+  "statuses": [
+    {
+      "class": "complete",
+      "fact_count": 14
+    }
+  ]
+}

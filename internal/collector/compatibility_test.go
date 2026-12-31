@@ -11,7 +11,7 @@ import (
 )
 
 // supportedCoreRange is the manifest compatibleCore this collector pins.
-// Release E emits the additive top-level "cursor" envelope (eshu-hq/eshu#13386),
+// Host scope cursor emits the additive top-level "cursor" envelope,
 // which tagged cores before 0.1.1 reject fail-closed on decode.
 const supportedCoreRange = ">=0.1.1 <0.2.0"
 

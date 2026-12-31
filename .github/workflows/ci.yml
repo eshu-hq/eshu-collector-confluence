@@ -202,7 +202,7 @@ jobs:
 
   go-ci:
     needs: changes
-    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@84ec542767d3c917279e78f09f7a8b15092ce055 # v3
+    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@343f038577d14aee2ea588ee4b85827cc0467a9c # v3
     permissions:
       contents: read
     with:
@@ -211,6 +211,8 @@ jobs:
       coverage-floor: 90
       run-lint: ${{ needs.changes.outputs.run-lint == 'true' }}
       run-test: ${{ needs.changes.outputs.run-test == 'true' }}
+      run-conformance: ${{ needs.changes.outputs.run-test == 'true' }}
+      conformance-command: 'go test ./... -run TestProducerFixtureConformance -count=1'
       run-race: ${{ needs.changes.outputs.run-race == 'true' }}
       run-boundary: ${{ needs.changes.outputs.run-boundary == 'true' }}
       boundary-command: go test -count=1 -run 'TestImportBoundary|TestGoMod' ./internal/collector

@@ -84,7 +84,7 @@ type Config struct {
 }
 
 // Credentials are the resolved Confluence read-only credentials. Bearer wins
-// over basic auth, matching the in-tree collector.
+// over basic auth when both are present.
 type Credentials struct {
 	Email       string
 	APIToken    string

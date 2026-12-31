@@ -119,8 +119,8 @@ func plainText(body string) string {
 }
 
 // nodeText concatenates the text nodes under node in document order, collapsing
-// whitespace. Each text node is followed by a space before the collapse, which
-// matches the in-tree collector's output. A CDATA section inside storage XHTML
+// whitespace. Each text node is followed by a space before the collapse for
+// consistent token boundaries. A CDATA section inside storage XHTML
 // (`<![CDATA[...]]>`) parses as a comment node whose data is "[CDATA[...]]";
 // its inner text is real content (code macro bodies, link-body anchor text),
 // so it is extracted like a text node. Ordinary comments stay ignored.

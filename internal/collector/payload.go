@@ -11,10 +11,10 @@ import (
 	documentationv1 "github.com/eshu-hq/eshu-sdk/factschema/documentation/v1"
 )
 
-// Source ACL vocabulary, matching the bounded source_acl_state values the
-// in-tree collector emits. Confluence reads are credential-viewable but the
-// per-source restriction set is not collected, so the ACL read is incomplete
-// and stays partial: fail closed, never upgraded to allowed.
+// Source ACL vocabulary matching the bounded source_acl_state schema values.
+// Confluence reads are credential-viewable but the per-source restriction set
+// is not collected, so the ACL read is incomplete and stays partial: fail
+// closed, never upgraded to allowed.
 const (
 	aclStatePartial       = "partial"
 	aclVisibility         = "credential_viewable"

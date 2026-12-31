@@ -366,7 +366,7 @@ func syncStatus(skipped int) string {
 	return "complete"
 }
 
-// Coverage warning values on the source fact, matching the in-tree collector.
+// Coverage warning values on the source fact.
 const (
 	coverageComplete  = "complete"
 	coverageTruncated = "truncated"

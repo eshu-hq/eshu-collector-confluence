@@ -5,10 +5,14 @@ package collector
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	sdk "github.com/eshu-hq/eshu-sdk/collector"
@@ -28,18 +32,76 @@ var conformanceScenarios = map[string]string{
 
 const conformanceDir = "../../testdata/conformance"
 
-// buildConformanceResult replays a recorded scenario and returns the wire JSON
-// of its result.
-func buildConformanceResult(t *testing.T, scenarioName string) []byte {
+// newScenarioHTTPServer serves a recorded Confluence scenario over a real local
+// TLS HTTP server and returns an *http.Client whose standard http.Transport
+// dials the local server while preserving the scenario's configured host URL.
+func newScenarioHTTPServer(t *testing.T, scenario recordedScenario) (*httptest.Server, *http.Client) {
 	t.Helper()
-	scenario, transport := loadScenario(t, scenarioName)
+
+	exchanges := make(map[string]recordedExchange, len(scenario.Exchanges))
+	for _, exchange := range scenario.Exchanges {
+		key := exchange.Method + " " + exchange.Path + "?" + exchange.Query
+		exchanges[key] = exchange
+	}
+	var mu sync.Mutex
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		key := r.Method + " " + r.URL.Path + "?" + r.URL.RawQuery
+		mu.Lock()
+		exchange, ok := exchanges[key]
+		mu.Unlock()
+		if !ok {
+			w.WriteHeader(599)
+			_, _ = w.Write([]byte("no recorded exchange"))
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		for name, value := range exchange.Headers {
+			w.Header().Set(name, value)
+		}
+		w.WriteHeader(exchange.Status)
+		body := []byte(exchange.Body)
+		if len(body) == 0 {
+			body = []byte("{}")
+		}
+		_, _ = w.Write(body)
+	}))
+	t.Cleanup(srv.Close)
+
+	baseTransport, ok := srv.Client().Transport.(*http.Transport)
+	if !ok {
+		t.Fatalf("httptest.NewTLSServer client transport = %T, want *http.Transport", srv.Client().Transport)
+	}
+	transport := baseTransport.Clone()
+	transport.TLSClientConfig = transport.TLSClientConfig.Clone()
+	transport.TLSClientConfig.ServerName = "127.0.0.1"
+	dialer := &net.Dialer{}
+	addr := srv.Listener.Addr().String()
+	transport.DialContext = func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return dialer.DialContext(ctx, network, addr)
+	}
+	return srv, &http.Client{Transport: transport}
+}
+
+// collectConformanceResult drives Collector.Collect over HTTP against a local
+// httptest server serving the recorded scenario.
+func collectConformanceResult(t *testing.T, scenarioName string) sdk.Result {
+	t.Helper()
+	scenario, _ := loadScenario(t, scenarioName)
 	want := loadGolden(t, scenarioName)
 	claim := testClaim()
 	if want.Scope.ID != "" {
 		claim.Scope.ID = want.Scope.ID
 	}
-	collector := &Collector{Config: scenario.config(1), HTTP: &http.Client{Transport: transport}, Clock: fixedClock()}
-	outcome := collector.Collect(t.Context(), claim)
+	_, httpClient := newScenarioHTTPServer(t, scenario)
+	collector := &Collector{Config: scenario.config(1), HTTP: httpClient, Clock: fixedClock()}
+	return collector.Collect(t.Context(), claim)
+}
+
+// buildConformanceResult drives a recorded scenario through a local httptest
+// server and returns the wire JSON of its result.
+func buildConformanceResult(t *testing.T, scenarioName string) []byte {
+	t.Helper()
+	outcome := collectConformanceResult(t, scenarioName)
 	raw, err := json.MarshalIndent(outcome, "", "  ")
 	if err != nil {
 		t.Fatalf("marshal %s: %v", scenarioName, err)

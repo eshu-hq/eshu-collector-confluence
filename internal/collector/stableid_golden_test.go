@@ -11,13 +11,11 @@ import (
 	"github.com/eshu-hq/eshu-sdk/factschema/identity"
 )
 
-// The golden values below were computed from the in-tree functions
-// (docs.SourceStableID, docs.DocumentStableID, docs.SectionStableID,
-// docs.LinkStableID, facts.StableID) at eshu-hq/eshu commit ce050339cf. They
-// pin byte equivalence with the Eshu core documentation path.
+// The golden values below pin byte-stable identity hashes for the four
+// documentation fact kinds so stable keys never drift across releases.
 const goldenSourceID = "doc-source:confluence:confluence.example.invalid:12345"
 
-func TestStableKeysMatchInTreeGoldens(t *testing.T) {
+func TestStableKeysMatchGoldens(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {

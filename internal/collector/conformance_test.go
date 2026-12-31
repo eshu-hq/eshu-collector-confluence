@@ -65,26 +65,85 @@ func TestFixturesPassTheHostChecks(t *testing.T) {
 	}
 }
 
-// TestPublicHarnessCannotYetJudgeCoreKindManifests pins a known gap, not a
-// pass. conformance.Run rejects any manifest whose fact kinds are not
-// namespaced, and the published harness has no grant concept, so `eshu
-// component conform` fails for this collector even when the component home's
-// producer grants admit its core documentation kinds. `inspect` and `verify`
-// do pass with those grants. When the harness learns grants this test fails:
-// replace it with the harness verdict over the committed fixtures. The
-// decision is recorded in README.md.
-func TestPublicHarnessCannotYetJudgeCoreKindManifests(t *testing.T) {
+func conformanceCoreContext(t *testing.T) (conformance.Manifest, *conformance.CoreFactContext, []string, map[string]json.RawMessage) {
+	t.Helper()
+
+	manifest := loadManifest(t)
+	manifest.Spec.ConsumerContracts.Reducer.Phases = []string{conformance.SourceEvidenceOnlyReducerPhase}
+	schemas := payloadSchemas(t)
+
+	reserved := make([]string, 0, len(manifest.Spec.EmittedFacts))
+	auths := make([]conformance.CoreFactAuthorization, 0, len(manifest.Spec.EmittedFacts))
+	for _, family := range manifest.Spec.EmittedFacts {
+		reserved = append(reserved, family.Kind)
+		auths = append(auths, conformance.CoreFactAuthorization{
+			Kind:             family.Kind,
+			Emissions:        []conformance.CoreFactEmission{{CollectorKind: CollectorKind, SchemaVersions: family.SchemaVersions}},
+			ReducerPhases:    []string{conformance.SourceEvidenceOnlyReducerPhase},
+			PayloadSchemaRef: family.PayloadSchemaRef,
+		})
+	}
+	coreFacts := &conformance.CoreFactContext{
+		ComponentID:      manifest.Metadata.ID,
+		ComponentVersion: manifest.Metadata.Version,
+		Facts:            auths,
+	}
+	return manifest, coreFacts, reserved, schemas
+}
+
+func collectAllConformanceFixtures(t *testing.T) []sdk.Result {
+	t.Helper()
+	order := []string{"complete", "partial", "truncated", "empty", "retryable", "terminal"}
+	results := make([]sdk.Result, 0, len(order))
+	for _, name := range order {
+		results = append(results, collectConformanceResult(t, conformanceScenarios[name]))
+	}
+	return results
+}
+
+// TestConformanceRunPassesOverHTTPFixtures proves real Collect() results driven
+// through a deterministic local httptest server pass conformance.Run(ModeFixture)
+// with host-authorized CoreFacts, ReservedFactKinds, and fixturepack payload
+// schemas across all four documentation fact kinds.
+func TestConformanceRunPassesOverHTTPFixtures(t *testing.T) {
 	t.Parallel()
 
+	manifest, coreFacts, reserved, schemas := conformanceCoreContext(t)
+	fixtures := collectAllConformanceFixtures(t)
 	report := conformance.Run(conformance.Request{
-		Manifest:       loadManifest(t),
-		Fixtures:       allConformanceFixtures(t),
-		Mode:           conformance.ModeFixture,
-		PayloadSchemas: payloadSchemas(t),
+		Manifest:          manifest,
+		Fixtures:          fixtures,
+		Mode:              conformance.ModeFixture,
+		ReservedFactKinds: reserved,
+		CoreFacts:         coreFacts,
+		PayloadSchemas:    schemas,
 	})
-	if report.OK() || len(report.Findings) != 1 || report.Findings[0].Code != conformance.FindingManifestInvalid ||
-		!strings.Contains(report.Findings[0].Message, "must be namespaced") {
-		t.Fatalf("report = %+v, want a single manifest_invalid finding about namespacing; if the harness now accepts granted core kinds, replace this test with its verdict", report)
+	if !report.OK() {
+		t.Fatalf("conformance.Run findings = %+v, want passed", report.Findings)
+	}
+
+	seenKinds := map[string]bool{}
+	for _, fixture := range fixtures {
+		for _, fact := range fixture.Facts {
+			seenKinds[fact.Kind] = true
+		}
+	}
+	for _, wantKind := range []string{FactKindSource, FactKindDocument, FactKindSection, FactKindLink} {
+		if !seenKinds[wantKind] {
+			t.Errorf("conformance fixtures did not exercise fact kind %q", wantKind)
+		}
+	}
+
+	// Fail-closed negative check: without CoreFacts, host-owned core kinds are rejected.
+	ungranted := conformance.Run(conformance.Request{
+		Manifest:          manifest,
+		Fixtures:          fixtures,
+		Mode:              conformance.ModeFixture,
+		ReservedFactKinds: reserved,
+		PayloadSchemas:    schemas,
+	})
+	if ungranted.OK() {
+		t.Fatal("conformance.Run without CoreFacts passed, want manifest_invalid rejection")
 	}
 }
 
