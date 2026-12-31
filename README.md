@@ -79,7 +79,7 @@ go run ./cmd/collector --sdk-stdio < request.example.json
 ## SDK pins and related repositories
 
 Built with Go `1.26.12` against `github.com/eshu-hq/eshu-sdk/collector`
-`v0.5.0`, `github.com/eshu-hq/eshu-sdk/otel` `v0.1.0`,
+`v0.6.0`, `github.com/eshu-hq/eshu-sdk/otel` `v0.1.0`,
 `github.com/eshu-hq/eshu-sdk/runtimecontract` `v0.5.0`, and
 `github.com/eshu-hq/eshu-sdk/factschema` `v0.2.0` (see
 [`go.mod`](go.mod) and [`docs/reference/configuration.md`](docs/reference/configuration.md)).
