@@ -97,9 +97,10 @@ func TestImageLaneRunsOnGoSources(t *testing.T) {
 // full commit SHA, never a mutable tag.
 var callerUsesRe = regexp.MustCompile(`^eshu-hq/\.github/\.github/workflows/go-collector-ci\.yml@[0-9a-f]{40}$`)
 
-// zeroPlaceholderDigest is the exact unreleased manifest digest the repo
-// keeps by design; the deploy stamps the real one via seed --image-ref.
-const zeroPlaceholderDigest = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+// imageDigestGuard is the digest-format expression the image lane applies to
+// the manifest artifact reference: any lowercase sha256 digest passes, so a
+// real published digest is accepted and a mutable tag is refused.
+const imageDigestGuard = "@sha256:[0-9a-f]{64}$"
 
 // callerContractViolations reports how the thin caller breaks the reusable
 // contract: the required context, the fail-closed aggregator, the tool and
@@ -125,9 +126,9 @@ func callerContractViolations(doc workflowDoc) []string {
 		violations = append(violations, "go-ci boundary-command does not run the import-boundary gate")
 	}
 	imageCommand, _ := with["image-command"].(string)
-	for _, want := range []string{"seed --dest", zeroPlaceholderDigest, "exit 1"} {
+	for _, want := range []string{"seed --dest", imageDigestGuard, "exit 1"} {
 		if !strings.Contains(imageCommand, want) {
-			violations = append(violations, fmt.Sprintf("go-ci image-command lacks %q: the seed contract and the zero-digest guard must ride the image lane", want))
+			violations = append(violations, fmt.Sprintf("go-ci image-command lacks %q: the seed contract and the digest-format guard must ride the image lane", want))
 		}
 	}
 	if tag, _ := with["image-tag"].(string); tag == "" {

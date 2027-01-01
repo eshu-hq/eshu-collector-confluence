@@ -227,8 +227,8 @@ jobs:
         test -x "${seed}/collector"
         test -s "${seed}/manifest.yaml"
         ref=$(awk '/^[[:space:]]*image:/ {print $2}' manifest.yaml)
-        zero="ghcr.io/eshu-hq/eshu-collector-confluence@sha256:0000000000000000000000000000000000000000000000000000000000000000"
-        if [ "${ref}" != "${zero}" ]; then echo "FAIL: manifest image is ${ref}, want the exact zero placeholder"; exit 1; fi
+        digest_re='^ghcr\.io/eshu-hq/eshu-collector-confluence@sha256:[0-9a-f]{64}$'
+        if [[ ! "${ref}" =~ ${digest_re} ]]; then echo "FAIL: manifest image is ${ref}, want ghcr.io/eshu-hq/eshu-collector-confluence@sha256:<64 lowercase hex>"; exit 1; fi
       run-govulncheck: ${{ needs.changes.outputs.run-govulncheck == 'true' }}
       run-gosec: ${{ needs.changes.outputs.run-gosec == 'true' }}
       gosec-version: v2.30.0

@@ -18,7 +18,13 @@ import (
 	"github.com/eshu-hq/eshu-sdk/collector/conformance"
 )
 
-var digestPattern = regexp.MustCompile(`@sha256:[a-f0-9]{64}$`)
+// digestPattern requires a lowercase hex sha256 OCI digest, the canonical
+// form the registry emits and the image lane in ci.yml enforces.
+var digestPattern = regexp.MustCompile(`@sha256:[0-9a-f]{64}$`)
+
+// wantReducerPhases are the core reducer phases that consume this collector's
+// documentation facts, declared in spec.consumerContracts.reducer.phases.
+var wantReducerPhases = []string{"documentation_materialization"}
 
 func loadManifest(t *testing.T) conformance.Manifest {
 	t.Helper()
@@ -66,10 +72,10 @@ func TestManifestDeclaresExactlyWhatTheCollectorEmits(t *testing.T) {
 }
 
 // TestManifestReleaseProvenance proves the manifest is releasable: every
-// artifact is digest-pinned, the core range and wire protocol are declared, and
-// every fact family is versioned with declared confidence. The all-zero digest
-// is a placeholder: the image cannot name its own digest, so `collector seed
-// --image-ref` stamps the real one into the seeded manifest.
+// artifact is pinned by a well-formed lowercase sha256 digest, every fact
+// family is versioned with declared confidence, and the reducer phases that
+// consume the facts are declared. `collector seed --image-ref` still stamps
+// the deployed image reference into the seeded manifest.
 func TestManifestReleaseProvenance(t *testing.T) {
 	t.Parallel()
 
@@ -99,15 +105,13 @@ func TestManifestReleaseProvenance(t *testing.T) {
 			t.Fatalf("fact kind %q lacks schema versions or source confidence", family.Kind)
 		}
 	}
-	// The manifest declares no reducer phase. The only phase the public
-	// harness accepts for optional components is source_evidence_only, which
-	// asserts the facts feed no graph truth; that is not accurate for
-	// documentation facts, so the whole consumerContracts block is omitted.
-	if phases := manifest.Spec.ConsumerContracts.Reducer.Phases; len(phases) != 0 {
-		t.Errorf("reducer phases = %v, want none declared", phases)
+	if phases := manifest.Spec.ConsumerContracts.Reducer.Phases; !reflect.DeepEqual(phases, wantReducerPhases) {
+		t.Errorf("reducer phases = %v, want %v", phases, wantReducerPhases)
 	}
-	if bytes.Contains(confluence.ManifestYAML, []byte("consumerContracts")) || bytes.Contains(confluence.ManifestYAML, []byte("source_evidence_only")) {
-		t.Error("manifest.yaml still mentions consumerContracts or source_evidence_only")
+	// Documentation facts feed graph truth through documentation
+	// materialization, so the manifest must never claim source_evidence_only.
+	if bytes.Contains(confluence.ManifestYAML, []byte(conformance.SourceEvidenceOnlyReducerPhase)) {
+		t.Errorf("manifest.yaml declares %s, want documentation_materialization only", conformance.SourceEvidenceOnlyReducerPhase)
 	}
 }
 

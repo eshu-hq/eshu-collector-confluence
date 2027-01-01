@@ -21,7 +21,7 @@ page body.
 
 This table mirrors [manifest.yaml](../../manifest.yaml). All four carry
 `observed` source confidence under component `dev.eshu.collector.confluence`
-(`0.3.0`, collector kind `documentation`, compatible core `>=0.1.1 <0.2.0`,
+(`0.3.1`, collector kind `documentation`, compatible core `>=0.1.1 <0.2.0`,
 protocol `collector-sdk/v1alpha1` over the `process` adapter).
 
 | Fact kind | Schema | Confidence | One fact is |
@@ -85,7 +85,7 @@ single space, so one set of four grants covers every activation. See
 [grant.example.json](../../grant.example.json) and record each grant with:
 
 ```bash
-eshu component grant dev.eshu.collector.confluence --version 0.3.0 --kind <kind> --schema-version <v> --scope documentation --expires-in <duration>
+eshu component grant dev.eshu.collector.confluence --version 0.3.1 --kind <kind> --schema-version <v> --scope documentation --expires-in <duration>
 ```
 
 ## Operational limits and package boundaries
