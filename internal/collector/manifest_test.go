@@ -93,6 +93,9 @@ func TestManifestReleaseProvenance(t *testing.T) {
 		if !digestPattern.MatchString(artifact.Image) {
 			t.Fatalf("artifact image %q is not digest-pinned", artifact.Image)
 		}
+		if strings.HasSuffix(artifact.Image, "@sha256:"+strings.Repeat("0", 64)) {
+			t.Fatalf("artifact image %q still carries the all-zero placeholder digest", artifact.Image)
+		}
 		if !strings.HasPrefix(artifact.Image, "ghcr.io/eshu-hq/eshu-collector-confluence@") {
 			t.Errorf("artifact image %q is not the collector image", artifact.Image)
 		}

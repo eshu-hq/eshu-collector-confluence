@@ -95,10 +95,13 @@ eshu component grant dev.eshu.collector.confluence --version 0.3.1 --kind <kind>
   and truncated reads never stamp it because missing pages reflect read skips
   rather than authoritative deletions.
 - **Conformance checks**: `eshu component inspect` and `verify` accept this
-  manifest once producer grants are recorded. The standalone
-  `conformance.Run` SDK harness rejects unnamespaced core kinds because it has
-  no grant store; `TestFixturesPassTheHostChecks` runs the exact contract and
-  payload-schema validation the host performs.
+  manifest once producer grants are recorded and core authorizes the declared
+  `documentation_materialization` reducer phase. Without host-supplied
+  `CoreFacts`, standalone `conformance.Run` rejects both unnamespaced core
+  kinds (no grant store) and non-`source_evidence_only` reducer phases
+  (`missing_reducer_consumer`); `TestFixturesPassTheHostChecks` and
+  `TestProducerFixtureConformance` validate the manifest against a test-local
+  core registry snapshot (`documentation_materialization`) and payload schemas.
 - **Import and data boundaries**: The collector issues `GET` requests only,
   persists no local state, and imports only `github.com/eshu-hq/eshu-sdk/*`,
   the Go standard library, `golang.org/x/net/html`, and `gopkg.in/yaml.v3`
