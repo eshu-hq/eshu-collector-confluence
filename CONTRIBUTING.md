@@ -18,10 +18,12 @@ check; it passes when needed lanes passed or were legitimately skipped.
 
 A weekly schedule runs `govulncheck` and `gosec`; a lane failure there files
 or updates a findings issue. `gosec` stays advisory on PRs and fails only a
-scheduled run that has findings. The committed `manifest.yaml` pins the
-artifact by digest; the `image` lane fails unless the reference is
-`ghcr.io/eshu-hq/eshu-collector-confluence@sha256:<64 lowercase hex>`, and
-the deploy stamps the deployed digest with `collector seed --image-ref`.
+scheduled run that has findings. The committed `manifest.yaml` carries an
+artifact reference matching
+`ghcr.io/eshu-hq/eshu-collector-confluence@sha256:<64 lowercase hex>` (which
+may be the pre-release all-zero placeholder until a post-tag follow-up PR pins
+the published release digest); the `image` lane rejects any other format, and
+deployments stamp the running image digest with `collector seed --image-ref`.
 
 Lint uses `golangci-lint` v2.13.0 with the org set (`govet`, `staticcheck`,
 `ineffassign`, `unused`, `errcheck`; formatter `gofumpt`) in `.golangci.yml`.

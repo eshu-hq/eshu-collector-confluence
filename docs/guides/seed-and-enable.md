@@ -18,8 +18,9 @@ That writes `/component/collector` (mode 0755) and
 mode already match, so it's safe to run on every start, and it
 replaces a changed binary in one step. `--image-ref` (or
 `COLLECTOR_IMAGE_REF`) stamps the exact deployed image reference into
-the manifest, because an image can't contain its own digest, so the
-repo manifest's digest may trail the image you run. Anything that isn't a plain
+the manifest, because an image can't contain its own digest and the
+committed manifest may carry the pre-release placeholder until a post-tag
+PR pins the published digest (or trail a newer rebuild). Anything that isn't a plain
 `name@sha256:<64 hex>` reference is refused before any file is
 written. Installing still needs the four grants and the `eshu-hq`
 publisher allowed, and `eshu component enable` isn't repeat-safe, so
