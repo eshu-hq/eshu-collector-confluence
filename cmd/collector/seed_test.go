@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -21,6 +22,21 @@ import (
 )
 
 const pinnedRef = "ghcr.io/eshu-hq/eshu-collector-confluence@sha256:1111111111111111111111111111111111111111111111111111111111111111"
+
+// manifestImageLine matches the artifact image line of the embedded manifest.
+var manifestImageLine = regexp.MustCompile(`(?m)^[ \t]*image:[ \t]*(\S+)[ \t]*$`)
+
+// embeddedImageRef returns the artifact image reference the embedded manifest
+// carries, whatever digest is committed, so seed tests do not assume a
+// particular digest.
+func embeddedImageRef(t *testing.T) string {
+	t.Helper()
+	match := manifestImageLine.FindSubmatch(confluence.ManifestYAML)
+	if match == nil {
+		t.Fatal("the embedded manifest has no artifact image line")
+	}
+	return string(match[1])
+}
 
 func writeSource(t *testing.T, content string) string {
 	t.Helper()
@@ -187,13 +203,14 @@ func TestRunSeedReadsTheFlagAndTheEnvironmentVariable(t *testing.T) {
 	t.Parallel()
 
 	envPinned := strings.Replace(pinnedRef, "1111", "2222", 1)
+	committed := embeddedImageRef(t)
 	tests := map[string]struct {
 		args    []string
 		env     map[string]string
 		wantRef string
 		wantErr string
 	}{
-		"no pin":         {args: nil, wantRef: "sha256:0000"},
+		"no pin":         {args: nil, wantRef: committed},
 		"flag":           {args: []string{"--image-ref", pinnedRef}, wantRef: pinnedRef},
 		"env":            {env: map[string]string{"COLLECTOR_IMAGE_REF": envPinned}, wantRef: envPinned},
 		"flag beats env": {args: []string{"--image-ref", pinnedRef}, env: map[string]string{"COLLECTOR_IMAGE_REF": envPinned}, wantRef: pinnedRef},

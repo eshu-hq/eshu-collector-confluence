@@ -4,7 +4,7 @@ metadata:
   id: dev.eshu.collector.confluence
   name: Confluence documentation collector
   publisher: eshu-hq
-  version: 0.3.0
+  version: 0.3.1
 spec:
   # Host scope cursor emits top-level "cursor", which tagged cores before
   # v0.1.1 reject fail-closed on decode; dev builds bypass semver gating
@@ -44,5 +44,9 @@ spec:
       sourceConfidence:
         - observed
       payloadSchemaRef: documentation_link
+  consumerContracts:
+    reducer:
+      phases:
+        - documentation_materialization
   telemetry:
     metricsPrefix: eshu_dp_confluence_collector_
