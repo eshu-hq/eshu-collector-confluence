@@ -178,8 +178,11 @@ func TestSeedPinsTheManifestToADigestPinnedImageRef(t *testing.T) {
 	if err != nil {
 		t.Fatalf("sdkseed.ManifestFor() error = %v", err)
 	}
-	if !strings.Contains(string(pinned), "image: "+pinnedRef+"\n") || strings.Contains(string(pinned), "sha256:0000") {
+	if !strings.Contains(string(pinned), "image: "+pinnedRef+"\n") {
 		t.Fatalf("manifest not pinned:\n%s", pinned)
+	}
+	if prev := embeddedImageRef(t); prev != pinnedRef && strings.Contains(string(pinned), prev) {
+		t.Fatalf("previous embedded digest survived pinning:\n%s", pinned)
 	}
 	if len(strings.Split(string(pinned), "\n")) != len(strings.Split(string(confluence.ManifestYAML), "\n")) {
 		t.Error("pinning changed the line count of the manifest")

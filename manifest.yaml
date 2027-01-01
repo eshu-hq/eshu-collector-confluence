@@ -18,7 +18,7 @@ spec:
     adapter: process
   artifacts:
     - platform: linux/amd64
-      image: ghcr.io/eshu-hq/eshu-collector-confluence@sha256:0000000000000000000000000000000000000000000000000000000000000000
+      image: ghcr.io/eshu-hq/eshu-collector-confluence@sha256:cd7a8e8c64c6b6051d081aa9d8be7efc2b543d3c8a777fd4aa352fd6dc0f9bc1
   emittedFacts:
     - kind: documentation_source
       schemaVersions:

@@ -69,7 +69,6 @@ func conformanceCoreContext(t *testing.T) (conformance.Manifest, *conformance.Co
 	t.Helper()
 
 	manifest := loadManifest(t)
-	manifest.Spec.ConsumerContracts.Reducer.Phases = []string{conformance.SourceEvidenceOnlyReducerPhase}
 	schemas := payloadSchemas(t)
 
 	reserved := make([]string, 0, len(manifest.Spec.EmittedFacts))
@@ -79,7 +78,7 @@ func conformanceCoreContext(t *testing.T) (conformance.Manifest, *conformance.Co
 		auths = append(auths, conformance.CoreFactAuthorization{
 			Kind:             family.Kind,
 			Emissions:        []conformance.CoreFactEmission{{CollectorKind: CollectorKind, SchemaVersions: family.SchemaVersions}},
-			ReducerPhases:    []string{conformance.SourceEvidenceOnlyReducerPhase},
+			ReducerPhases:    wantReducerPhases,
 			PayloadSchemaRef: family.PayloadSchemaRef,
 		})
 	}
